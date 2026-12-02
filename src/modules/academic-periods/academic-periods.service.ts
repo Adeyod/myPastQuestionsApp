@@ -141,6 +141,27 @@ export class AcademicPeriodsService {
     return result;
   }
 
+  async findAllAcademicPeriodsOfASchoolInASession(
+    schoolId: Types.ObjectId,
+    academicSessionId: Types.ObjectId,
+  ) {
+    const response =
+      await this.academicPeriodsRepository.findAllAcademicPeriodsOfASchoolInASession(
+        schoolId,
+        academicSessionId,
+      );
+
+    if (!response.length) {
+      throw new BadRequestException({
+        message: 'The selected academic session has no academic periods.',
+        success: false,
+        status: 400,
+      });
+    }
+
+    return response;
+  }
+
   async findAcademicPeriodById(
     schoolId: string,
     academicSessionId: string,

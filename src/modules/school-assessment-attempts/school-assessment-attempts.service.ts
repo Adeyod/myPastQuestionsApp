@@ -321,10 +321,8 @@ export class SchoolAssessmentAttemptsService {
 
     if (dto.answers !== undefined) {
       if (attempt.markingMode === AssessmentMarkingMode.AUTOMATIC) {
-        // Automatic assessment: validate submitted answers.
         finalAnswers = this.buildValidatedAnswers(attempt, dto.answers);
       } else if (attempt.markingMode === AssessmentMarkingMode.MANUAL) {
-        // Manual assessment: sanitize text answers only.
         finalAnswers = this.buildSanitizedManualAnswers(attempt, dto.answers);
       }
     }

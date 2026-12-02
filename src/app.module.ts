@@ -49,6 +49,7 @@ import { AcademicPeriodsModule } from './modules/academic-periods/academic-perio
 import { TeachingAssignmentsModule } from './modules/teaching-assignments/teaching-assignments.module';
 import { SchoolAssessmentMarkingsModule } from './modules/school-assessment-markings/school-assessment-markings.module';
 import { SchoolPracticesModule } from './modules/school-practices/school-practices.module';
+import { SchoolPaymentModule } from './modules/school_payment/school_payment.module';
 
 @Module({
   imports: [
@@ -159,6 +160,7 @@ import { SchoolPracticesModule } from './modules/school-practices/school-practic
     TeachingAssignmentsModule,
     SchoolAssessmentMarkingsModule,
     SchoolPracticesModule,
+    SchoolPaymentModule,
   ],
   controllers: [AppController],
   providers: [AppService],

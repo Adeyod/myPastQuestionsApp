@@ -1,0 +1,157 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { createHash, randomBytes } from 'crypto';
+import { Types } from 'mongoose';
+import { JwtUser } from '../../../common/types/jwt-user.type';
+import { AcademicPeriodsService } from '../../academic-periods/academic-periods.service';
+import { AcademicSessionsService } from '../../academic-sessions/academic-sessions.service';
+import { SchoolMembershipDocument } from '../../school-memberships/schemas/school-membership.schema';
+import { SchoolDocument } from '../../schools/schemas/schools.schema';
+import {
+  SchoolEntitlementStatus,
+  SchoolPaymentPurchaseType,
+  StudentAccessPinSource,
+  StudentAccessPinStatus,
+} from '../enums/school-payment.enum';
+import { SchoolPaymentRepository } from '../repositories/school-payment.repository';
+import { StudentAccessEntitlementRepository } from '../repositories/student-access-entitlement.repository';
+import { StudentAccessPinRepository } from '../repositories/student-access-pin.repository';
+import { StudentAccessPinDocument } from '../schemas/student-access-pin.schema';
+
+@Injectable()
+export class StudentAccessPinService {
+  constructor(
+    private readonly pinRepository: StudentAccessPinRepository,
+    private readonly paymentRepository: SchoolPaymentRepository,
+    private readonly studentAccessEntitlementRepository: StudentAccessEntitlementRepository,
+    private readonly academicSessionsService: AcademicSessionsService,
+    private readonly academicPeriodsService: AcademicPeriodsService,
+  ) {}
+
+  private hashPin(pin: string) {
+    return createHash('sha256').update(pin).digest('hex');
+  }
+
+  private generatePin() {
+    return randomBytes(6).toString('hex').toUpperCase();
+  }
+
+  async issuePinsForConfirmedPayment(
+    paymentId: string,
+    schoolId: Types.ObjectId,
+  ) {
+    const payment = await this.paymentRepository.findSchoolPaymentById(
+      new Types.ObjectId(paymentId),
+      schoolId,
+    );
+
+    if (!payment) {
+      throw new NotFoundException({
+        message: 'Payment request not found.',
+        success: false,
+        status: 404,
+      });
+    }
+
+    if (
+      payment.purchaseType !== SchoolPaymentPurchaseType.STUDENT_PIN_BATCH &&
+      payment.purchaseType !== SchoolPaymentPurchaseType.STUDENT_PIN_SINGLE
+    ) {
+      throw new BadRequestException({
+        message: 'This payment is not a student PIN purchase.',
+        success: false,
+        status: 400,
+      });
+    }
+
+    const pins: string[] = [];
+    const records: Partial<StudentAccessPinDocument>[] = [];
+
+    for (let i = 0; i < payment.quantity; i++) {
+      const pin = this.generatePin();
+      pins.push(pin);
+
+      records.push({
+        schoolPaymentId: payment._id,
+        schoolId: payment.schoolId,
+        source: payment.schoolId
+          ? StudentAccessPinSource.SCHOOL_BATCH
+          : StudentAccessPinSource.DIRECT_PURCHASE,
+        pinHash: this.hashPin(pin),
+        academicSessionId: payment.academicSessionId,
+        academicPeriodId: payment.academicPeriodId,
+        status: StudentAccessPinStatus.AVAILABLE,
+      });
+    }
+
+    await this.pinRepository.createMany(records);
+
+    return { pins };
+  }
+
+  async redeemPin(
+    school: SchoolDocument,
+    user: JwtUser,
+    pin: string,
+    member: SchoolMembershipDocument,
+  ) {
+    const membershipId = member._id;
+    const userId = new Types.ObjectId(user.sub.toString());
+    const record = await this.pinRepository.redeem(
+      this.hashPin(pin),
+      userId,
+      school._id,
+      membershipId,
+    );
+
+    if (!record) {
+      throw new BadRequestException({
+        message: 'Invalid, expired, or already redeemed PIN.',
+        success: false,
+        status: 400,
+      });
+    }
+
+    const session = await this.academicSessionsService.getAcademicSessionById(
+      school._id.toString(),
+      record.academicSessionId.toString(),
+    );
+
+    let startsAt = session.startDate;
+    let endsAt = session.endDate;
+
+    if (record.academicPeriodId) {
+      const period = await this.academicPeriodsService.findAcademicPeriodById(
+        school._id.toString(),
+        record.academicSessionId.toString(),
+        record.academicPeriodId.toString(),
+      );
+
+      startsAt = period.startDate;
+      endsAt = period.endDate;
+    }
+
+    const entitlement =
+      await this.studentAccessEntitlementRepository.createStudentAccessEntitlement(
+        {
+          studentUserId: new Types.ObjectId(userId),
+          schoolId: record.schoolId,
+          studentMembershipId: membershipId,
+          studentAccessPinId: record._id,
+          academicSessionId: record.academicSessionId,
+          academicPeriodId: record.academicPeriodId,
+          startsAt,
+          endsAt,
+          status: SchoolEntitlementStatus.ACTIVE,
+        },
+      );
+
+    return {
+      message: 'Student access activated successfully.',
+      entitlement,
+    };
+  }
+}

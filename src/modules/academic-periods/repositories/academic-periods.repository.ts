@@ -86,6 +86,20 @@ export class AcademicPeriodsRepository {
     return response;
   }
 
+  async findAllAcademicPeriodsOfASchoolInASession(
+    schoolId: Types.ObjectId,
+    academicSessionId: Types.ObjectId,
+  ): Promise<AcademicPeriodDocument[]> {
+    const response = await this.academicPeriodModel
+      .find({
+        academicSessionId,
+        schoolId,
+      })
+      .sort({ periodNumber: 1 });
+
+    return response;
+  }
+
   async findAcademicPeriodById(
     schoolId: string,
     academicSessionId: string,
