@@ -154,4 +154,63 @@ export class StudentAccessPinService {
       entitlement,
     };
   }
+
+  async getMyPins(schoolId: string, userId: string, membershipId: string) {
+    if (
+      !Types.ObjectId.isValid(schoolId) ||
+      !Types.ObjectId.isValid(userId) ||
+      !Types.ObjectId.isValid(membershipId)
+    ) {
+      throw new BadRequestException({
+        message: 'Invalid user, school, or membership ID',
+        success: false,
+        status: 400,
+      });
+    }
+
+    const schoolObjectId = new Types.ObjectId(schoolId);
+    const userObjectId = new Types.ObjectId(userId);
+    const membershipObjectId = new Types.ObjectId(membershipId);
+
+    const payments = await this.paymentRepository.findSchoolPaymentsForUser(
+      membershipObjectId,
+      schoolObjectId,
+    );
+
+    const studentPinPayments = payments.filter(
+      (payment) =>
+        payment.purchaseType === SchoolPaymentPurchaseType.STUDENT_PIN_SINGLE ||
+        payment.purchaseType === SchoolPaymentPurchaseType.STUDENT_PIN_BATCH,
+    );
+
+    const paymentIds = studentPinPayments.map((payment) => payment._id);
+
+    const pins = await this.pinRepository.findStudentPinsForUser(
+      schoolObjectId,
+      userObjectId,
+      paymentIds,
+    );
+
+    return {
+      message: 'Your student PINs retrieved successfully',
+      total: pins.length,
+      pins,
+    };
+  }
+
+  async getSchoolBatchPins(schoolId: string) {
+    if (!Types.ObjectId.isValid(schoolId)) {
+      throw new BadRequestException('Invalid school ID');
+    }
+
+    const pins = await this.pinRepository.findSchoolBatchPins(
+      new Types.ObjectId(schoolId),
+    );
+
+    return {
+      message: 'School batch PINs retrieved successfully',
+      total: pins.length,
+      pins,
+    };
+  }
 }

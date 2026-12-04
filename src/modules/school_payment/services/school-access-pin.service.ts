@@ -227,4 +227,24 @@ export class SchoolAccessPinService {
       throw error;
     }
   }
+
+  async getSchoolPins(schoolId: string) {
+    if (!Types.ObjectId.isValid(schoolId)) {
+      throw new BadRequestException({
+        message: 'Invalid school ID',
+        success: false,
+        status: 400,
+      });
+    }
+
+    const pins = await this.pinRepository.findSchoolAccessPinsBySchool(
+      new Types.ObjectId(schoolId),
+    );
+
+    return {
+      message: 'School access PINs retrieved successfully',
+      total: pins.length,
+      pins,
+    };
+  }
 }

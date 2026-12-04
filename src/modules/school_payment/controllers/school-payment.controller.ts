@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -34,11 +35,17 @@ import {
 import type { SchoolDocument } from '../../schools/schemas/schools.schema';
 import { Role } from '../../users/schemas/user.schema';
 import { CreateSchoolPaymentRequestDto } from '../dto/create-school-payment-request.dto';
+import { RejectSchoolPaymentDto } from '../dto/reject-school-payment.dto';
+import { UpdateSchoolPaymentSettingsDto } from '../dto/update-school-payment-settings.dto';
+import { SchoolPaymentAdminService } from '../services/school-payment-admin.service';
 import { SchoolPaymentService } from '../services/school-payment.service';
 
 @Controller('school-payments')
 export class SchoolPaymentController {
-  constructor(private readonly service: SchoolPaymentService) {}
+  constructor(
+    private readonly service: SchoolPaymentService,
+    private readonly schoolPaymentAdminService: SchoolPaymentAdminService,
+  ) {}
 
   @Get('bank-details')
   @SuccessMessage('Bank details fetched successfully.')
@@ -382,6 +389,116 @@ export class SchoolPaymentController {
       school,
     );
 
+    return response;
+  }
+
+  @Get('get-payment-details/:paymentId')
+  @UseGuards(JwtAuthGuard, DeviceSessionGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiHeader({
+    name: 'x-device-id',
+    description: 'Unique device identifier for the user session.',
+    required: true,
+    example: '394ir-84736e5362-yw7qy3i38',
+  })
+  @SuccessMessage('Payment details fetched successfully.')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get school payment details' })
+  @ApiResponse({
+    status: 200,
+    description: 'Payment details fetched successfully.',
+    type: ApiResponseDto,
+  })
+  async getPaymentDetails(@Param('paymentId') paymentId: string) {
+    const response =
+      await this.schoolPaymentAdminService.getPaymentDetails(paymentId);
+
+    return response;
+  }
+
+  @Patch('reject-school-payment/:paymentId')
+  @UseGuards(JwtAuthGuard, DeviceSessionGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiHeader({
+    name: 'x-device-id',
+    description: 'Unique device identifier for the user session.',
+    required: true,
+    example: '394ir-84736e5362-yw7qy3i38',
+  })
+  @SuccessMessage('Payment rejected successfully.')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reject a submitted school payment' })
+  @ApiResponse({
+    status: 200,
+    description: 'Payment rejected successfully.',
+    type: ApiResponseDto,
+  })
+  async rejectPayment(
+    @Param('paymentId') paymentId: string,
+    @GetCurrentUser() user: JwtUser,
+    @Body() dto: RejectSchoolPaymentDto,
+  ) {
+    const response = await this.schoolPaymentAdminService.rejectPayment(
+      paymentId,
+      user.sub.toString(),
+      dto.rejectionReason,
+    );
+
+    return response;
+  }
+
+  @Get('settings/get-school-payment-settings')
+  @UseGuards(JwtAuthGuard, DeviceSessionGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiHeader({
+    name: 'x-device-id',
+    description: 'Unique device identifier for the user session.',
+    required: true,
+    example: '394ir-84736e5362-yw7qy3i38',
+  })
+  @SuccessMessage('Payment settings fetched successfully.')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Fetch school payment settings' })
+  @ApiResponse({
+    status: 200,
+    description: 'Payment settings fetched successfully.',
+    type: ApiResponseDto,
+  })
+  async getPaymentSettings() {
+    const response = await this.schoolPaymentAdminService.getPaymentSettings();
+
+    return response;
+  }
+
+  @Patch('settings/update-school-payment-settings')
+  @UseGuards(JwtAuthGuard, DeviceSessionGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiHeader({
+    name: 'x-device-id',
+    description: 'Unique device identifier for the user session.',
+    required: true,
+    example: '394ir-84736e5362-yw7qy3i38',
+  })
+  @SuccessMessage('Payment settings updated successfully.')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Update school payment settings' })
+  @ApiResponse({
+    status: 200,
+    description: 'Payment settings updated successfully.',
+    type: ApiResponseDto,
+  })
+  async updatePaymentSettings(
+    @GetCurrentUser() user: JwtUser,
+    @Body() dto: UpdateSchoolPaymentSettingsDto,
+  ) {
+    const response = await this.schoolPaymentAdminService.updatePaymentSettings(
+      user.sub.toString(),
+      dto,
+    );
     return response;
   }
 }

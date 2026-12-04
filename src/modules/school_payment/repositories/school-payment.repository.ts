@@ -137,4 +137,18 @@ export class SchoolPaymentRepository {
 
     return response;
   }
+
+  async findSchoolPaymentByIdAndStatusAndUpdate(
+    id: Types.ObjectId,
+    status: SchoolPaymentStatus,
+    update: Record<string, any>,
+  ): Promise<SchoolPaymentDocument | null> {
+    const response = await this.schoolPaymentModel.findOneAndUpdate(
+      { _id: id, status },
+      { $set: update },
+      { returnDocument: 'after', runValidators: true },
+    );
+
+    return response;
+  }
 }

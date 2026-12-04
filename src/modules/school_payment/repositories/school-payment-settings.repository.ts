@@ -18,4 +18,23 @@ export class SchoolPaymentSettingsRepository {
 
     return response;
   }
+
+  async updateActiveSettings(
+    update: Partial<SchoolPaymentSettings>,
+  ): Promise<SchoolPaymentSettingsDocument | null> {
+    const existing = await this.findActiveSchoolPaymentSetting();
+
+    if (existing) {
+      return await this.settingsModel.findByIdAndUpdate(
+        existing._id,
+        { $set: update },
+        { returnDocument: 'after', runValidators: true },
+      );
+    }
+
+    return await this.settingsModel.create({
+      ...update,
+      isActive: update.isActive ?? true,
+    });
+  }
 }

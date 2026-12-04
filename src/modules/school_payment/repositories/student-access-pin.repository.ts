@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { StudentAccessPinStatus } from '../enums/school-payment.enum';
+import {
+  StudentAccessPinSource,
+  StudentAccessPinStatus,
+} from '../enums/school-payment.enum';
 import {
   StudentAccessPin,
   StudentAccessPinDocument,
@@ -57,6 +60,50 @@ export class StudentAccessPinRepository {
       },
       { returnDocument: 'after' },
     );
+
+    return response;
+  }
+
+  async findStudentPinsForUser(
+    schoolId: Types.ObjectId,
+    userId: Types.ObjectId,
+    paymentIds: Types.ObjectId[],
+  ): Promise<StudentAccessPinDocument[]> {
+    const conditions: Record<string, any>[] = [{ assignedToUserId: userId }];
+
+    if (paymentIds.length > 0) {
+      conditions.push({ schoolPaymentId: { $in: paymentIds } });
+    }
+
+    const response = await this.studentAccessPinModel
+      .find({
+        schoolId,
+        $or: conditions,
+      })
+      .select('-pinHash')
+      .populate('academicSessionId', 'sessionName sectionName')
+      .populate('academicPeriodId', 'periodName periodNumber')
+      .populate('assignedToUserId', 'firstName lastName email')
+      .populate('redeemedByMembershipId', 'role')
+      .sort({ createdAt: -1 });
+
+    return response;
+  }
+
+  async findSchoolBatchPins(
+    schoolId: Types.ObjectId,
+  ): Promise<StudentAccessPinDocument[]> {
+    const response = await this.studentAccessPinModel
+      .find({
+        schoolId,
+        source: StudentAccessPinSource.SCHOOL_BATCH,
+      })
+      .select('-pinHash')
+      .populate('academicSessionId', 'sessionName sectionName')
+      .populate('academicPeriodId', 'periodName periodNumber')
+      .populate('assignedToUserId', 'firstName lastName email')
+      .populate('redeemedByMembershipId', 'role')
+      .sort({ createdAt: -1 });
 
     return response;
   }

@@ -58,4 +58,18 @@ export class SchoolAccessPinRepository {
 
     return response;
   }
+
+  async findSchoolAccessPinsBySchool(
+    schoolId: Types.ObjectId,
+  ): Promise<SchoolAccessPinDocument[]> {
+    const response = await this.schoolAccessPinModel
+      .find({ schoolId })
+      .select('-pinHash')
+      .populate('academicSessionId', 'sessionName sectionName')
+      .populate('academicPeriodId', 'periodName periodNumber')
+      .populate('redeemedBy', 'firstName lastName email')
+      .sort({ createdAt: -1 });
+
+    return response;
+  }
 }

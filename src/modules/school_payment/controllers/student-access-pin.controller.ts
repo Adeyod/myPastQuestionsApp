@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Post,
@@ -96,6 +97,94 @@ export class StudentAccessPinController {
       user,
       dto.pin,
       member,
+    );
+
+    return response;
+  }
+
+  @Get('get-student-pins')
+  @UseGuards(
+    JwtAuthGuard,
+    DeviceSessionGuard,
+    RolesGuard,
+    SchoolMembershipGuard,
+    SchoolRolesGuard,
+  )
+  @Roles(Role.USER)
+  @SchoolRoles(SchoolRole.STUDENT)
+  @ApiBearerAuth('JWT-auth')
+  @ApiHeader({
+    name: 'x-school-subdomain',
+    description: 'Subdomain identifying the school being accessed.',
+    required: true,
+    example: 'csae',
+  })
+  @ApiHeader({
+    name: 'x-device-id',
+    description: 'Unique device identifier for the user session.',
+    required: true,
+    example: '394ir-84736e5362-yw7qy3i38',
+  })
+  @SuccessMessage('Student PINs fetched successfully.')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get student PINs purchased by or assigned to the current student',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Student PINs fetched successfully.',
+    type: ApiResponseDto,
+  })
+  async getMyPins(
+    @CurrentSchool() school: SchoolDocument,
+    @CurrentSchoolMembership() member: SchoolMembershipDocument,
+    @GetCurrentUser() user: JwtUser,
+  ) {
+    const response = await this.service.getMyPins(
+      school._id.toString(),
+      user.sub.toString(),
+      member._id.toString(),
+    );
+
+    return response;
+  }
+
+  @Get('school-batch')
+  @UseGuards(
+    JwtAuthGuard,
+    DeviceSessionGuard,
+    RolesGuard,
+    SchoolMembershipGuard,
+    SchoolRolesGuard,
+  )
+  @Roles(Role.USER)
+  @SchoolRoles(SchoolRole.OWNER, SchoolRole.ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiHeader({
+    name: 'x-school-subdomain',
+    description: 'Subdomain identifying the school being accessed.',
+    required: true,
+    example: 'csae',
+  })
+  @ApiHeader({
+    name: 'x-device-id',
+    description: 'Unique device identifier for the user session.',
+    required: true,
+    example: '394ir-84736e5362-yw7qy3i38',
+  })
+  @SuccessMessage('PINs fetched successfully.')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get student PIN batch inventory belonging to the current school',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'PINs fetched successfully.',
+    type: ApiResponseDto,
+  })
+  async getSchoolBatchPins(@CurrentSchool() school: SchoolDocument) {
+    const response = await this.service.getSchoolBatchPins(
+      school._id.toString(),
     );
 
     return response;

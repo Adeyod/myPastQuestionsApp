@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Post,
@@ -92,6 +93,45 @@ export class SchoolAccessPinController {
     @Body() dto: RedeemSchoolAccessPinDto,
   ) {
     const response = await this.service.redeemPin(school, user, dto.pin);
+
+    return response;
+  }
+
+  @Get('get-my-school-access-pins')
+  @UseGuards(
+    JwtAuthGuard,
+    DeviceSessionGuard,
+    RolesGuard,
+    SchoolMembershipGuard,
+    SchoolRolesGuard,
+  )
+  @Roles(Role.USER)
+  @SchoolRoles(SchoolRole.OWNER, SchoolRole.ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiHeader({
+    name: 'x-school-subdomain',
+    description: 'Subdomain identifying the school being accessed.',
+    required: true,
+    example: 'csae',
+  })
+  @ApiHeader({
+    name: 'x-device-id',
+    description: 'Unique device identifier for the user session.',
+    required: true,
+    example: '394ir-84736e5362-yw7qy3i38',
+  })
+  @SuccessMessage('Assess PINs fetched successfully.')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get access PIN records belonging to the current school',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Assess PINs fetched successfully.',
+    type: ApiResponseDto,
+  })
+  async getMySchoolPins(@CurrentSchool() school: SchoolDocument) {
+    const response = await this.service.getSchoolPins(school._id.toString());
 
     return response;
   }
