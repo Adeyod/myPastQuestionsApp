@@ -23,6 +23,13 @@ export class SchoolPayment {
 
   @Prop({
     type: String,
+    trim: true,
+    default: null,
+  })
+  transferPayerName!: string | null;
+
+  @Prop({
+    type: String,
     enum: SchoolPaymentPurchaseType,
     required: true,
   })
@@ -230,3 +237,13 @@ SchoolPaymentSchema.index({
   academicSessionId: 1,
   academicPeriodId: 1,
 });
+
+SchoolPaymentSchema.index(
+  { schoolId: 1, bankTransferReference: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      bankTransferReference: { $type: 'string' },
+    },
+  },
+);

@@ -72,6 +72,43 @@ export class AdminSchoolPaymentController {
     return response;
   }
 
+  @Patch('retry-fulfillment/:paymentId')
+  @UseGuards(JwtAuthGuard, DeviceSessionGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiHeader({
+    name: 'x-device-id',
+    description: 'Unique device identifier for the user session',
+    required: true,
+    example: '394ir-84736e5362-yw7qy3i38',
+  })
+  @SuccessMessage('Payment fulfilment retry processed.')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Retry failed payment fulfilment.',
+    description:
+      'Allows a platform admin to retry PIN issuance for a previously confirmed payment whose fulfilment failed.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Payment fulfilment retry processed.',
+    type: ApiResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Payment is not eligible for fulfilment retry.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Payment request not found.',
+  })
+  async retryPaymentFulfillment(@Param('paymentId') paymentId: string) {
+    const response =
+      await this.schoolPaymentService.retryPaymentFulfillment(paymentId);
+
+    return response;
+  }
+
   @Patch('confirm/:paymentId')
   @UseGuards(JwtAuthGuard, DeviceSessionGuard, RolesGuard)
   @Roles(Role.ADMIN)

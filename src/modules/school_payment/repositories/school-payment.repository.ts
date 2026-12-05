@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import {
+  SchoolPaymentFulfillmentStatus,
+  SchoolPaymentProofStatus,
   SchoolPaymentPurchaseType,
   SchoolPaymentStatus,
 } from '../enums/school-payment.enum';
@@ -55,6 +57,95 @@ export class SchoolPaymentRepository {
 
       update,
       { returnDocument: 'after' },
+    );
+
+    return response;
+  }
+
+  async submitPaymentEvidence(
+    id: Types.ObjectId,
+    schoolId: Types.ObjectId,
+    transferPayerName: string,
+    transferReference: string,
+    proofUrl?: string,
+  ): Promise<SchoolPaymentDocument | null> {
+    const response = await this.schoolPaymentModel.findOneAndUpdate(
+      {
+        _id: id,
+        schoolId,
+        status: SchoolPaymentStatus.PENDING_PAYMENT,
+      },
+      {
+        $set: {
+          status: SchoolPaymentStatus.PAYMENT_SUBMITTED,
+          proofStatus: SchoolPaymentProofStatus.SUBMITTED,
+          bankTransferReference: transferReference,
+          transferPayerName,
+          proofOfPaymentUrl: proofUrl ?? null,
+          paymentSubmittedAt: new Date(),
+        },
+      },
+      {
+        returnDocument: 'after',
+        runValidators: true,
+      },
+    );
+
+    return response;
+  }
+
+  async confirmSubmittedPayment(
+    id: Types.ObjectId,
+    adminUserId: Types.ObjectId,
+    adminNote?: string,
+  ): Promise<SchoolPaymentDocument | null> {
+    const response = await this.schoolPaymentModel.findOneAndUpdate(
+      {
+        _id: id,
+        status: SchoolPaymentStatus.PAYMENT_SUBMITTED,
+      },
+      {
+        $set: {
+          status: SchoolPaymentStatus.CONFIRMED,
+          proofStatus: SchoolPaymentProofStatus.ACCEPTED,
+          confirmedBy: adminUserId,
+          confirmedAt: new Date(),
+          adminNote: adminNote?.trim() || null,
+          fulfillmentStatus: SchoolPaymentFulfillmentStatus.PENDING,
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+
+    return response;
+  }
+
+  async rejectSubmittedPayment(
+    id: Types.ObjectId,
+    adminUserId: Types.ObjectId,
+    rejectionReason: string,
+  ): Promise<SchoolPaymentDocument | null> {
+    const response = await this.schoolPaymentModel.findOneAndUpdate(
+      {
+        _id: id,
+        status: SchoolPaymentStatus.PAYMENT_SUBMITTED,
+      },
+      {
+        $set: {
+          status: SchoolPaymentStatus.REJECTED,
+          proofStatus: SchoolPaymentProofStatus.REJECTED,
+          rejectedBy: adminUserId,
+          rejectedAt: new Date(),
+          rejectionReason: rejectionReason.trim(),
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
     );
 
     return response;
@@ -144,7 +235,7 @@ export class SchoolPaymentRepository {
   async findSchoolPaymentByIdAndStatusAndUpdate(
     id: Types.ObjectId,
     status: SchoolPaymentStatus,
-    update: Record<string, any>,
+    update: Partial<SchoolPayment>,
   ): Promise<SchoolPaymentDocument | null> {
     const response = await this.schoolPaymentModel.findOneAndUpdate(
       { _id: id, status },
@@ -169,6 +260,79 @@ export class SchoolPaymentRepository {
       })
       .sort({ createdAt: -1 })
       .exec();
+
+    return response;
+  }
+
+  async startPaymentFulfillment(
+    id: Types.ObjectId,
+  ): Promise<SchoolPaymentDocument | null> {
+    const response = await this.schoolPaymentModel.findOneAndUpdate(
+      {
+        _id: id,
+        status: SchoolPaymentStatus.CONFIRMED,
+        fulfillmentStatus: {
+          $in: [
+            SchoolPaymentFulfillmentStatus.PENDING,
+            SchoolPaymentFulfillmentStatus.FAILED,
+          ],
+        },
+      },
+      {
+        $set: {
+          fulfillmentStatus: SchoolPaymentFulfillmentStatus.PROCESSING,
+        },
+      },
+      {
+        returnDocument: 'after',
+        runValidators: true,
+      },
+    );
+
+    return response;
+  }
+
+  async updatePaymentFulfillmentStatus(
+    id: Types.ObjectId,
+    fulfillmentStatus: SchoolPaymentFulfillmentStatus,
+  ): Promise<SchoolPaymentDocument | null> {
+    const response = await this.schoolPaymentModel.findOneAndUpdate(
+      {
+        _id: id,
+        status: SchoolPaymentStatus.CONFIRMED,
+        fulfillmentStatus: SchoolPaymentFulfillmentStatus.PROCESSING,
+      },
+      {
+        $set: { fulfillmentStatus },
+      },
+      {
+        returnDocument: 'after',
+        runValidators: true,
+      },
+    );
+
+    return response;
+  }
+
+  async retryFailedPaymentFulfillment(
+    id: Types.ObjectId,
+  ): Promise<SchoolPaymentDocument | null> {
+    const response = await this.schoolPaymentModel.findOneAndUpdate(
+      {
+        _id: id,
+        status: SchoolPaymentStatus.CONFIRMED,
+        fulfillmentStatus: SchoolPaymentFulfillmentStatus.FAILED,
+      },
+      {
+        $set: {
+          fulfillmentStatus: SchoolPaymentFulfillmentStatus.PROCESSING,
+        },
+      },
+      {
+        returnDocument: 'after',
+        runValidators: true,
+      },
+    );
 
     return response;
   }

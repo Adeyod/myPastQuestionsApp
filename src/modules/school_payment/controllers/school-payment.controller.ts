@@ -36,6 +36,7 @@ import type { SchoolDocument } from '../../schools/schemas/schools.schema';
 import { Role } from '../../users/schemas/user.schema';
 import { CreateSchoolPaymentRequestDto } from '../dto/create-school-payment-request.dto';
 import { RejectSchoolPaymentDto } from '../dto/reject-school-payment.dto';
+import { SubmitSchoolPaymentEvidenceDto } from '../dto/submit-school-payment-evidence.dto';
 import { UpdateSchoolPaymentSettingsDto } from '../dto/update-school-payment-settings.dto';
 import { SchoolPaymentAdminService } from '../services/school-payment-admin.service';
 import { SchoolPaymentService } from '../services/school-payment.service';
@@ -259,17 +260,13 @@ export class SchoolPaymentController {
     @Param('paymentId') paymentId: string,
     @CurrentSchool() school: SchoolDocument,
     @GetCurrentUser() user: JwtUser,
-    @Body()
-    body: {
-      transferReference: string;
-      transferPayerName: string;
-      proofUrl?: string;
-    },
+    @Body() body: SubmitSchoolPaymentEvidenceDto,
   ) {
     const response = await this.service.submitPaymentEvidence(
       paymentId,
       user,
       school,
+      body.transferPayerName,
       body.transferReference,
       body.proofUrl,
     );
@@ -334,7 +331,13 @@ export class SchoolPaymentController {
   }
 
   @Get('payment-request/:paymentId')
-  @UseGuards(JwtAuthGuard, DeviceSessionGuard, RolesGuard)
+  @UseGuards(
+    JwtAuthGuard,
+    DeviceSessionGuard,
+    RolesGuard,
+    SchoolMembershipGuard,
+    SchoolRolesGuard,
+  )
   @Roles(Role.USER)
   @SchoolRoles(SchoolRole.ADMIN, SchoolRole.OWNER, SchoolRole.STUDENT)
   @ApiBearerAuth('JWT-auth')

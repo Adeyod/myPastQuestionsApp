@@ -27,14 +27,34 @@ export class SchoolPaymentSettingsRepository {
     if (existing) {
       return await this.settingsModel.findByIdAndUpdate(
         existing._id,
-        { $set: update },
+        { $set: { ...update, isActive: true } },
         { returnDocument: 'after', runValidators: true },
       );
     }
 
-    return await this.settingsModel.create({
-      ...update,
-      isActive: update.isActive ?? true,
-    });
+    try {
+      return await new this.settingsModel({
+        ...update,
+        isActive: update.isActive ?? true,
+      }).save();
+    } catch (error: unknown) {
+      // Another request may have created the active settings record.
+      const mongoError = error as { code?: number };
+
+      if (mongoError.code !== 11000) {
+        throw error;
+      }
+
+      return await this.settingsModel.findOneAndUpdate(
+        { isActive: true },
+        {
+          $set: update,
+        },
+        {
+          returnDocument: 'after',
+          runValidators: true,
+        },
+      );
+    }
   }
 }

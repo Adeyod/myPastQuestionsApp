@@ -20,6 +20,9 @@ export class SchoolAccessPin {
   @Prop({ type: String, required: true, unique: true })
   pinHash!: string;
 
+  @Prop({ type: String, default: null, select: false })
+  encryptedPin!: string | null;
+
   @Prop({ type: Types.ObjectId, ref: 'AcademicSession', required: true })
   academicSessionId!: Types.ObjectId;
 
@@ -50,4 +53,3 @@ export const SchoolAccessPinSchema =
   SchemaFactory.createForClass(SchoolAccessPin);
 
 SchoolAccessPinSchema.index({ schoolId: 1, status: 1 });
-SchoolAccessPinSchema.index({ schoolPaymentId: 1 }, { unique: true });

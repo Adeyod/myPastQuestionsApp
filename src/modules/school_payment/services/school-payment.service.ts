@@ -23,7 +23,6 @@ import { CreateSchoolPaymentRequestDto } from '../dto/create-school-payment-requ
 import {
   SchoolPaymentBillingType,
   SchoolPaymentPayerType,
-  SchoolPaymentProofStatus,
   SchoolPaymentPurchaseType,
   SchoolPaymentStatus,
 } from '../enums/school-payment.enum';
@@ -233,11 +232,31 @@ export class SchoolPaymentService {
     paymentId: string,
     user: JwtUser,
     school: SchoolDocument,
+    transferPayerName: string,
     transferReference: string,
     proofUrl?: string,
   ) {
+    if (!Types.ObjectId.isValid(paymentId)) {
+      throw new BadRequestException({
+        message: 'Invalid payment ID.',
+        success: false,
+        status: 400,
+      });
+    }
+
     const payId = new Types.ObjectId(paymentId);
     const userId = user.sub.toString();
+
+    const payerName = transferPayerName.trim();
+    const reference = transferReference.trim();
+
+    if (!payerName || !reference) {
+      throw new BadRequestException({
+        message: 'Transfer payer name and reference are required.',
+        success: false,
+        status: 400,
+      });
+    }
 
     const payment = await this.paymentRepository.findSchoolPaymentById(
       payId,
@@ -260,36 +279,44 @@ export class SchoolPaymentService {
       });
     }
 
-    const duplicate =
-      await this.paymentRepository.findSchoolPaymentByTransferReference(
-        transferReference,
-        school._id,
-      );
-
-    if (duplicate && duplicate._id.toString() !== paymentId) {
-      throw new BadRequestException({
-        message: 'This transfer reference has already been submitted.',
-        success: false,
-        status: 400,
-      });
-    }
-
-    const response =
-      await this.paymentRepository.findSchoolPaymentByIdAndUpdate(
+    try {
+      const response = await this.paymentRepository.submitPaymentEvidence(
         payId,
         school._id,
-        {
-          $set: {
-            status: SchoolPaymentStatus.PAYMENT_SUBMITTED,
-            proofStatus: SchoolPaymentProofStatus.SUBMITTED,
-            bankTransferReference: transferReference,
-            proofOfPaymentUrl: proofUrl ?? null,
-            paymentSubmittedAt: new Date(),
-          },
-        },
+        payerName,
+        reference,
+        proofUrl,
       );
 
-    return response;
+      if (!response) {
+        throw new BadRequestException({
+          message: 'This payment request has already been updated.',
+          success: false,
+          status: 400,
+        });
+      }
+
+      return response;
+    } catch (error: unknown) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
+        throw error;
+      }
+
+      const mongoError = error as { code?: number };
+
+      if (mongoError.code === 11000) {
+        throw new BadRequestException({
+          message: 'This transfer reference has already been submitted.',
+          success: false,
+          status: 400,
+        });
+      }
+
+      throw error;
+    }
   }
 
   async getMyPaymentRequests(

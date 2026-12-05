@@ -3,7 +3,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { createHash, randomBytes } from 'crypto';
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from 'crypto';
 import { Types } from 'mongoose';
 import { JwtUser } from '../../../common/types/jwt-user.type';
 import { AcademicPeriodsService } from '../../academic-periods/academic-periods.service';
@@ -19,6 +24,7 @@ import { SchoolAccessEntitlementRepository } from '../repositories/school-access
 import { SchoolAccessPinRepository } from '../repositories/school-access-pin.repository';
 import { SchoolPaymentRepository } from '../repositories/school-payment.repository';
 import { SchoolSeatAllocationRepository } from '../repositories/school-seat-allocation.repository';
+import { SchoolAccessPinDocument } from '../schemas/school-access-pin.schema';
 
 @Injectable()
 export class SchoolAccessPinService {
@@ -41,6 +47,17 @@ export class SchoolAccessPinService {
   }
 
   async issuePinForConfirmedPayment(paymentId: string, schoolId: string) {
+    if (
+      !Types.ObjectId.isValid(paymentId) ||
+      !Types.ObjectId.isValid(schoolId)
+    ) {
+      throw new BadRequestException({
+        message: 'Invalid payment or school ID.',
+        success: false,
+        status: 400,
+      });
+    }
+
     const payId = new Types.ObjectId(paymentId);
     const school = new Types.ObjectId(schoolId);
 
@@ -73,32 +90,55 @@ export class SchoolAccessPinService {
       });
     }
 
-    const existing = await this.pinRepository.findSchoolAccessPinByHash(
-      school,
-      `PAYMENT:${paymentId}`,
-    );
-
-    if (existing) {
-      throw new BadRequestException({
-        message: 'An access PIN has already been issued.',
-        success: false,
-        status: 400,
-      });
-    }
-
     const plainPin = this.generatePin();
 
-    await this.pinRepository.createSchoolAccessPin({
-      schoolPaymentId: payment._id,
-      schoolId: payment.schoolId,
-      pinHash: this.hashPin(plainPin),
-      academicSessionId: payment.academicSessionId,
-      academicPeriodId: payment.academicPeriodId,
-      seatsPurchased: payment.quantity,
-      status: SchoolAccessPinStatus.ISSUED,
-    });
+    let pinRecord: SchoolAccessPinDocument;
 
-    return { pin: plainPin };
+    try {
+      pinRecord = await this.pinRepository.createOrFindBySchoolPaymentId(
+        payment._id,
+        {
+          schoolPaymentId: payment._id,
+          schoolId: payment.schoolId,
+          pinHash: this.hashPin(plainPin),
+          encryptedPin: this.encryptPin(plainPin),
+          academicSessionId: payment.academicSessionId,
+          academicPeriodId: payment.academicPeriodId,
+          seatsPurchased: payment.quantity,
+          status: SchoolAccessPinStatus.ISSUED,
+        },
+      );
+    } catch (error) {
+      // Handle a concurrent upsert that wins the unique-index race.
+      if (
+        typeof error !== 'object' ||
+        error === null ||
+        !('code' in error) ||
+        error.code !== 11000
+      ) {
+        throw error;
+      }
+
+      const existing = await this.pinRepository.findBySchoolPaymentId(
+        payment._id,
+      );
+
+      if (!existing) {
+        throw error;
+      }
+
+      pinRecord = existing;
+    }
+
+    if (!pinRecord.encryptedPin) {
+      throw new Error(
+        'The issued PIN cannot be recovered because its encrypted value is missing.',
+      );
+    }
+
+    return {
+      pin: this.decryptPin(pinRecord.encryptedPin),
+    };
   }
 
   async redeemPin(school: SchoolDocument, user: JwtUser, pin: string) {
@@ -255,5 +295,62 @@ export class SchoolAccessPinService {
       total: pins.length,
       pins,
     };
+  }
+
+  private getPinEncryptionKey(): Buffer {
+    const key = process.env.PIN_ENCRYPTION_KEY;
+
+    if (!key || !/^[0-9a-fA-F]{64}$/.test(key)) {
+      throw new Error(
+        'PIN_ENCRYPTION_KEY must be a valid 32-byte hexadecimal key.',
+      );
+    }
+
+    return Buffer.from(key, 'hex');
+  }
+
+  private encryptPin(pin: string): string {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv(
+      'aes-256-gcm',
+      this.getPinEncryptionKey(),
+      iv,
+    );
+
+    const encrypted = Buffer.concat([
+      cipher.update(pin, 'utf8'),
+      cipher.final(),
+    ]);
+
+    const authTag = cipher.getAuthTag();
+
+    return [
+      iv.toString('hex'),
+      authTag.toString('hex'),
+      encrypted.toString('hex'),
+    ].join(':');
+  }
+
+  private decryptPin(encryptedPin: string): string {
+    const [ivHex, authTagHex, encryptedHex] = encryptedPin.split(':');
+
+    if (!ivHex || !authTagHex || !encryptedHex) {
+      throw new Error('Invalid encrypted PIN format.');
+    }
+
+    const decipher = createDecipheriv(
+      'aes-256-gcm',
+      this.getPinEncryptionKey(),
+      Buffer.from(ivHex, 'hex'),
+    );
+
+    decipher.setAuthTag(Buffer.from(authTagHex, 'hex'));
+
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(encryptedHex, 'hex')),
+      decipher.final(),
+    ]);
+
+    return decrypted.toString('utf8');
   }
 }

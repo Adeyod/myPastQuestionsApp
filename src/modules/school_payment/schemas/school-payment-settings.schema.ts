@@ -6,7 +6,13 @@ export type SchoolPaymentSettingsDocument =
 
 @Schema({ timestamps: true })
 export class SchoolPaymentSettings {
-  @Prop({ type: String, required: true, default: 'NGN' })
+  @Prop({
+    type: String,
+    required: true,
+    default: 'NGN',
+    trim: true,
+    uppercase: true,
+  })
   currency!: string;
 
   @Prop({ type: Number, required: true, default: 400000 })
@@ -15,19 +21,28 @@ export class SchoolPaymentSettings {
   @Prop({ type: Number, required: true, default: 500000 })
   studentPinPricePerPeriodKobo!: number;
 
-  @Prop({ type: Number, required: true, default: 100 })
+  @Prop({
+    type: Number,
+    required: true,
+    default: 100,
+    min: 1,
+    validate: {
+      validator: Number.isInteger,
+      message: 'Minimum school seats must be a whole number.',
+    },
+  })
   minimumSchoolSeats!: number;
 
   @Prop({ type: Number, required: true, default: 15, min: 0, max: 100 })
   sessionDiscountPercent!: number;
 
-  @Prop({ type: String, required: true })
+  @Prop({ type: String, required: true, trim: true })
   bankName!: string;
 
-  @Prop({ type: String, required: true })
+  @Prop({ type: String, required: true, trim: true })
   accountName!: string;
 
-  @Prop({ type: String, required: true })
+  @Prop({ trim: true, type: String, required: true })
   accountNumber!: string;
 
   @Prop({ type: Boolean, default: true })
@@ -39,4 +54,12 @@ export class SchoolPaymentSettings {
 
 export const SchoolPaymentSettingsSchema = SchemaFactory.createForClass(
   SchoolPaymentSettings,
+);
+
+SchoolPaymentSettingsSchema.index(
+  { isActive: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { isActive: true },
+  },
 );

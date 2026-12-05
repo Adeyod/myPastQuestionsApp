@@ -34,6 +34,38 @@ export class SchoolAccessPinRepository {
     return response;
   }
 
+  async createOrFindBySchoolPaymentId(
+    schoolPaymentId: Types.ObjectId,
+    data: Partial<SchoolAccessPin>,
+  ): Promise<SchoolAccessPinDocument> {
+    const response = await this.schoolAccessPinModel
+      .findOneAndUpdate(
+        { schoolPaymentId },
+        { $setOnInsert: data },
+        {
+          upsert: true,
+          returnDocument: 'after',
+          runValidators: true,
+          setDefaultsOnInsert: true,
+        },
+      )
+      .select('+encryptedPin');
+
+    return response;
+  }
+
+  async findBySchoolPaymentId(
+    schoolPaymentId: Types.ObjectId,
+  ): Promise<SchoolAccessPinDocument | null> {
+    const response = await this.schoolAccessPinModel
+      .findOne({
+        schoolPaymentId,
+      })
+      .select('+encryptedPin');
+
+    return response;
+  }
+
   async redeemSchoolAccessPin(
     pinHash: string,
     schoolId: Types.ObjectId,

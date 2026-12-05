@@ -12,6 +12,9 @@ export class StudentAccessPin {
   @Prop({ type: Types.ObjectId, ref: 'SchoolPayment', required: true })
   schoolPaymentId!: Types.ObjectId;
 
+  @Prop({ type: Number, required: true, min: 0 })
+  batchIndex!: number;
+
   @Prop({ type: Types.ObjectId, ref: 'School', default: null })
   schoolId!: Types.ObjectId | null;
 
@@ -20,6 +23,9 @@ export class StudentAccessPin {
 
   @Prop({ type: String, required: true, unique: true })
   pinHash!: string;
+
+  @Prop({ type: String, default: null, select: false })
+  encryptedPin!: string | null;
 
   @Prop({ type: Types.ObjectId, ref: 'AcademicSession', required: true })
   academicSessionId!: Types.ObjectId;
@@ -55,3 +61,7 @@ export const StudentAccessPinSchema =
 
 StudentAccessPinSchema.index({ schoolPaymentId: 1, status: 1 });
 StudentAccessPinSchema.index({ schoolId: 1, status: 1 });
+StudentAccessPinSchema.index(
+  { schoolPaymentId: 1, batchIndex: 1 },
+  { unique: true },
+);

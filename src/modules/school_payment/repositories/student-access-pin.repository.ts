@@ -25,6 +25,40 @@ export class StudentAccessPinRepository {
     return response as unknown as StudentAccessPinDocument[];
   }
 
+  async createOrFindByPaymentAndBatchIndex(
+    schoolPaymentId: Types.ObjectId,
+    batchIndex: number,
+    data: Partial<StudentAccessPin>,
+  ): Promise<StudentAccessPinDocument> {
+    const response = await this.studentAccessPinModel
+      .findOneAndUpdate(
+        { schoolPaymentId, batchIndex },
+        { $setOnInsert: data },
+        {
+          upsert: true,
+          returnDocument: 'after',
+          runValidators: true,
+          setDefaultsOnInsert: true,
+        },
+      )
+      .select('+encryptedPin');
+
+    return response;
+  }
+
+  async findBySchoolPaymentId(
+    schoolPaymentId: Types.ObjectId,
+  ): Promise<StudentAccessPinDocument[]> {
+    const response = await this.studentAccessPinModel
+      .find({
+        schoolPaymentId,
+      })
+      .select('+encryptedPin')
+      .sort({ batchIndex: 1 });
+
+    return response;
+  }
+
   async findByHash(
     schoolId: Types.ObjectId,
     pinHash: string,

@@ -6,6 +6,7 @@ import {
 import { Types } from 'mongoose';
 import { UpdateSchoolPaymentSettingsDto } from '../dto/update-school-payment-settings.dto';
 import {
+  SchoolPaymentFulfillmentStatus,
   SchoolPaymentPurchaseType,
   SchoolPaymentStatus,
 } from '../enums/school-payment.enum';
@@ -35,110 +36,113 @@ export class SchoolPaymentAdminService {
     confirmed: boolean,
     adminNote?: string,
   ) {
-    const payId = new Types.ObjectId(paymentId);
-
-    const payment = await this.paymentRepository.findById(payId);
-
-    if (!payment) {
-      throw new NotFoundException({
-        message: 'Payment request not found.',
+    if (!Types.ObjectId.isValid(paymentId)) {
+      throw new BadRequestException({
+        message: 'Invalid payment ID.',
         success: false,
-        status: 404,
+        status: 400,
       });
     }
 
-    if (payment.status !== SchoolPaymentStatus.PAYMENT_SUBMITTED) {
+    if (!Types.ObjectId.isValid(adminUserId)) {
       throw new BadRequestException({
-        message: 'Only submitted payments can be verified.',
+        message: 'Invalid admin user ID.',
         success: false,
         status: 400,
       });
     }
 
     if (!confirmed) {
-      return await this.paymentRepository.findSchoolPaymentByIdAndUpdate(
-        payId,
-        payment.schoolId,
-        {
-          $set: {
-            status: SchoolPaymentStatus.REJECTED,
-            proofStatus: 'REJECTED',
-            verifiedBy: adminUserId,
-            verifiedAt: new Date(),
-            adminNote: adminNote ?? null,
-          },
-        },
+      return this.rejectPayment(
+        paymentId,
+        adminUserId,
+        adminNote?.trim() || 'Payment was rejected.',
       );
     }
 
-    const updated = await this.paymentRepository.findSchoolPaymentByIdAndStatus(
-      payId,
-      payment.schoolId,
-      SchoolPaymentStatus.PAYMENT_SUBMITTED,
-    );
-
-    if (!updated) {
-      throw new BadRequestException({
-        message: 'This payment has already been processed.',
-        success: false,
-        status: 400,
-      });
-    }
+    const payId = new Types.ObjectId(paymentId);
+    const adminId = new Types.ObjectId(adminUserId);
 
     const confirmedPayment =
-      await this.paymentRepository.findSchoolPaymentByIdAndUpdate(
+      await this.paymentRepository.confirmSubmittedPayment(
         payId,
-        payment.schoolId,
-        {
-          $set: {
-            status: SchoolPaymentStatus.CONFIRMED,
-            proofStatus: 'ACCEPTED',
-            verifiedBy: adminUserId,
-            verifiedAt: new Date(),
-            adminNote: adminNote ?? null,
-          },
-        },
+        adminId,
+        adminNote,
       );
 
     if (!confirmedPayment) {
+      const existingPayment = await this.paymentRepository.findById(payId);
+
+      if (!existingPayment) {
+        throw new NotFoundException({
+          message: 'Payment request not found.',
+          success: false,
+          status: 404,
+        });
+      }
+
       throw new BadRequestException({
-        message: 'Unable to confirm payment.',
+        message: 'Only submitted payments can be confirmed.',
         success: false,
         status: 400,
       });
     }
 
-    let fulfillment: any;
+    const processingPayment =
+      await this.paymentRepository.startPaymentFulfillment(payId);
 
-    if (payment.purchaseType === SchoolPaymentPurchaseType.SCHOOL_ACCESS) {
-      fulfillment =
-        await this.schoolAccessPinService.issuePinForConfirmedPayment(
-          paymentId,
-          payment.schoolId.toString(),
-        );
-    } else {
-      fulfillment =
-        await this.studentAccessPinService.issuePinsForConfirmedPayment(
-          paymentId,
-          payment.schoolId,
-        );
+    if (!processingPayment) {
+      throw new BadRequestException({
+        message: 'Payment fulfilment has already started or completed.',
+        success: false,
+        status: 400,
+      });
     }
 
-    await this.paymentRepository.findSchoolPaymentByIdAndUpdate(
-      payId,
-      payment.schoolId,
-      {
-        $set: {
-          fulfillmentStatus: 'PIN_ISSUED',
-        },
-      },
-    );
+    try {
+      let fulfillment: unknown;
 
-    return {
-      message: 'Payment confirmed and PINs issued.',
-      payment: confirmedPayment,
-      fulfillment,
-    };
+      if (
+        processingPayment.purchaseType ===
+        SchoolPaymentPurchaseType.SCHOOL_ACCESS
+      ) {
+        fulfillment =
+          await this.schoolAccessPinService.issuePinForConfirmedPayment(
+            paymentId,
+            processingPayment.schoolId.toString(),
+          );
+      } else {
+        fulfillment =
+          await this.studentAccessPinService.issuePinsForConfirmedPayment(
+            paymentId,
+            processingPayment.schoolId,
+          );
+      }
+
+      const updatedPayment =
+        await this.paymentRepository.updatePaymentFulfillmentStatus(
+          payId,
+          SchoolPaymentFulfillmentStatus.PIN_ISSUED,
+        );
+
+      return {
+        message: 'Payment confirmed and PIN fulfilment completed.',
+        payment: updatedPayment,
+        fulfillment,
+      };
+    } catch (error: unknown) {
+      await this.paymentRepository.updatePaymentFulfillmentStatus(
+        payId,
+        SchoolPaymentFulfillmentStatus.FAILED,
+      );
+
+      return {
+        message:
+          'Payment confirmed successfully, but PIN fulfilment failed. It requires a fulfilment retry.',
+        payment: await this.paymentRepository.findById(payId),
+        fulfillmentStatus: SchoolPaymentFulfillmentStatus.FAILED,
+      };
+    }
   }
 
   async getPaymentDetails(paymentId: string) {
@@ -181,20 +185,32 @@ export class SchoolPaymentAdminService {
       });
     }
 
-    const paymentObjectId = new Types.ObjectId(paymentId);
+    if (!Types.ObjectId.isValid(adminUserId)) {
+      throw new BadRequestException({
+        message: 'Invalid admin user ID.',
+        success: false,
+        status: 400,
+      });
+    }
 
-    const payment =
-      await this.paymentRepository.findSchoolPaymentByIdAndStatusAndUpdate(
-        paymentObjectId,
-        SchoolPaymentStatus.PAYMENT_SUBMITTED,
-        {
-          status: SchoolPaymentStatus.REJECTED,
-          proofStatus: 'REJECTED',
-          rejectedBy: new Types.ObjectId(adminUserId),
-          rejectedAt: new Date(),
-          rejectionReason: rejectionReason.trim(),
-        },
-      );
+    const reason = rejectionReason?.trim();
+
+    if (!reason) {
+      throw new BadRequestException({
+        message: 'A rejection reason is required.',
+        success: false,
+        status: 400,
+      });
+    }
+
+    const paymentObjectId = new Types.ObjectId(paymentId);
+    const adminObjectId = new Types.ObjectId(adminUserId);
+
+    const payment = await this.paymentRepository.rejectSubmittedPayment(
+      paymentObjectId,
+      adminObjectId,
+      reason,
+    );
 
     if (!payment) {
       const existingPayment =
@@ -202,21 +218,21 @@ export class SchoolPaymentAdminService {
 
       if (!existingPayment) {
         throw new NotFoundException({
-          message: 'School payment not found',
+          message: 'School payment not found.',
           success: false,
           status: 404,
         });
       }
 
       throw new BadRequestException({
-        message: 'This payment is not awaiting verification',
+        message: 'This payment is not awaiting verification.',
         success: false,
         status: 400,
       });
     }
 
     return {
-      message: 'Payment rejected successfully',
+      message: 'Payment rejected successfully.',
       payment,
     };
   }
@@ -284,5 +300,102 @@ export class SchoolPaymentAdminService {
       message: 'Payment settings updated successfully',
       settings,
     };
+  }
+
+  async retryPaymentFulfillment(paymentId: string) {
+    if (!Types.ObjectId.isValid(paymentId)) {
+      throw new BadRequestException({
+        message: 'Invalid payment ID.',
+        success: false,
+        status: 400,
+      });
+    }
+
+    const payId = new Types.ObjectId(paymentId);
+
+    const existingPayment = await this.paymentRepository.findById(payId);
+
+    if (!existingPayment) {
+      throw new NotFoundException({
+        message: 'Payment request not found.',
+        success: false,
+        status: 404,
+      });
+    }
+
+    if (existingPayment.status !== SchoolPaymentStatus.CONFIRMED) {
+      throw new BadRequestException({
+        message: 'Only confirmed payments can have their fulfilment retried.',
+        success: false,
+        status: 400,
+      });
+    }
+
+    if (
+      existingPayment.fulfillmentStatus !==
+      SchoolPaymentFulfillmentStatus.FAILED
+    ) {
+      throw new BadRequestException({
+        message: 'Only failed payment fulfilments can be retried.',
+        success: false,
+        status: 400,
+      });
+    }
+
+    const processingPayment =
+      await this.paymentRepository.retryFailedPaymentFulfillment(payId);
+
+    if (!processingPayment) {
+      throw new BadRequestException({
+        message: 'Payment fulfilment could not be claimed for retry.',
+        success: false,
+        status: 400,
+      });
+    }
+
+    try {
+      let fulfillment: unknown;
+
+      if (
+        processingPayment.purchaseType ===
+        SchoolPaymentPurchaseType.SCHOOL_ACCESS
+      ) {
+        fulfillment =
+          await this.schoolAccessPinService.issuePinForConfirmedPayment(
+            paymentId,
+            processingPayment.schoolId.toString(),
+          );
+      } else {
+        fulfillment =
+          await this.studentAccessPinService.issuePinsForConfirmedPayment(
+            paymentId,
+            processingPayment.schoolId,
+          );
+      }
+
+      const updatedPayment =
+        await this.paymentRepository.updatePaymentFulfillmentStatus(
+          payId,
+          SchoolPaymentFulfillmentStatus.PIN_ISSUED,
+        );
+
+      return {
+        message: 'Payment fulfilment retry completed successfully.',
+        payment: updatedPayment,
+        fulfillment,
+      };
+    } catch (error: unknown) {
+      await this.paymentRepository.updatePaymentFulfillmentStatus(
+        payId,
+        SchoolPaymentFulfillmentStatus.FAILED,
+      );
+
+      return {
+        message:
+          'Payment remains confirmed, but PIN fulfilment retry failed again.',
+        payment: await this.paymentRepository.findById(payId),
+        fulfillmentStatus: SchoolPaymentFulfillmentStatus.FAILED,
+      };
+    }
   }
 }
