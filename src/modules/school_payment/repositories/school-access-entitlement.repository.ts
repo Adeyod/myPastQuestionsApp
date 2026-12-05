@@ -22,6 +22,45 @@ export class SchoolAccessEntitlementRepository {
     return response;
   }
 
+  async findSchoolPeriodSessionLevelEntitlement(
+    schoolId: Types.ObjectId,
+    academicSessionId: Types.ObjectId,
+    academicPeriodId: Types.ObjectId,
+  ): Promise<SchoolAccessEntitlementDocument | null> {
+    const now = new Date();
+
+    const response = await this.entitlementModel
+      .findOne({
+        schoolId,
+        academicSessionId,
+        academicPeriodId: academicPeriodId,
+        status: SchoolEntitlementStatus.ACTIVE,
+        startsAt: { $lte: now },
+        endsAt: { $gte: now },
+      })
+      .sort({ endsAt: -1 });
+
+    return response;
+  }
+  async findSchoolSessionLevelEntitlement(
+    schoolId: Types.ObjectId,
+    academicSessionId: Types.ObjectId,
+  ): Promise<SchoolAccessEntitlementDocument | null> {
+    const now = new Date();
+
+    const response = await this.entitlementModel
+      .findOne({
+        schoolId,
+        academicSessionId,
+        academicPeriodId: null,
+        status: SchoolEntitlementStatus.ACTIVE,
+        startsAt: { $lte: now },
+        endsAt: { $gte: now },
+      })
+      .sort({ endsAt: -1 });
+
+    return response;
+  }
   async findSchoolAccessEntitlement(
     schoolId: Types.ObjectId,
     academicSessionId: Types.ObjectId,
@@ -32,7 +71,8 @@ export class SchoolAccessEntitlementRepository {
     const response = await this.entitlementModel.findOne({
       schoolId,
       academicSessionId,
-      ...(academicPeriodId ? { academicPeriodId } : {}),
+      // ...(academicPeriodId ? { academicPeriodId } : {}),
+      academicPeriodId: academicPeriodId ?? null,
       status: SchoolEntitlementStatus.ACTIVE,
       startsAt: { $lte: now },
       endsAt: { $gte: now },

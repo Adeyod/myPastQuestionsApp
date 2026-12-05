@@ -268,4 +268,19 @@ export class AcademicPeriodsRepository {
 
     return response;
   }
+
+  async findActiveAcademicPeriodInASession(
+    schoolId: string,
+    sessionId: string,
+  ): Promise<AcademicPeriodDocument | null> {
+    const response = await this.academicPeriodModel
+      .findOne({
+        schoolId: new Types.ObjectId(schoolId),
+        academicSessionId: new Types.ObjectId(sessionId),
+        status: AcademicPeriodStatus.ACTIVE,
+      })
+      .exec();
+
+    return response;
+  }
 }

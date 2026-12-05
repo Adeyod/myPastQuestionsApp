@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
 import { SchoolAccessPinController } from './controllers/school-access-pin.controller';
@@ -53,6 +53,7 @@ import { SchoolAccessEntitlementRepository } from './repositories/school-access-
 import { SchoolPaymentSettingsRepository } from './repositories/school-payment-settings.repository';
 import { SchoolSeatAllocationRepository } from './repositories/school-seat-allocation.repository';
 import { StudentAccessEntitlementRepository } from './repositories/student-access-entitlement.repository';
+import { SchoolAccessEntitlementService } from './services/school-access-entitlement.service';
 
 @Module({
   imports: [
@@ -81,7 +82,7 @@ import { StudentAccessEntitlementRepository } from './repositories/student-acces
     AcademicPeriodsModule,
     UserSessionModule,
     SchoolSecurityModule,
-    SchoolsModule,
+    forwardRef(() => SchoolsModule),
   ],
   controllers: [
     SchoolPaymentController,
@@ -93,6 +94,7 @@ import { StudentAccessEntitlementRepository } from './repositories/student-acces
     SchoolPaymentService,
     SchoolPaymentAdminService,
     SchoolAccessPinService,
+    SchoolAccessEntitlementService,
     StudentAccessPinService,
     SchoolPaymentRepository,
     SchoolAccessEntitlementRepository,
@@ -106,6 +108,7 @@ import { StudentAccessEntitlementRepository } from './repositories/student-acces
     SchoolPaymentService,
     SchoolAccessPinService,
     StudentAccessPinService,
+    SchoolAccessEntitlementService,
   ],
 })
 export class SchoolPaymentModule {}

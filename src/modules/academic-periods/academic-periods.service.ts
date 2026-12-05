@@ -380,6 +380,27 @@ export class AcademicPeriodsService {
     return total;
   }
 
+  async findActiveAcademicPeriodInASession(
+    schoolId: string,
+    sessionId: string,
+  ) {
+    const response =
+      await this.academicPeriodsRepository.findActiveAcademicPeriodInASession(
+        schoolId,
+        sessionId,
+      );
+
+    if (!response) {
+      throw new NotFoundException({
+        message: 'Active Academic period not found',
+        success: false,
+        status: 404,
+      });
+    }
+
+    return response;
+  }
+
   private validatePeriodDates(startDate: Date, endDate: Date): void {
     if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
       throw new BadRequestException({

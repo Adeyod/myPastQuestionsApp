@@ -2,6 +2,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  forwardRef,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -15,6 +17,7 @@ import {
   SchoolRole,
 } from '../school-memberships/schemas/school-membership.schema';
 import { SchoolMembershipsService } from '../school-memberships/school-memberships.service';
+import { SchoolPaymentAccessService } from '../school-payment-access/school-payment-access.service';
 import { UsersRepository } from '../users/repositories/users.repository';
 import { CreateSchoolDto } from './dtos/create-school.dto';
 import { SchoolRepository } from './repositories/school.repository';
@@ -27,6 +30,9 @@ export class SchoolsService {
     private readonly authService: AuthService,
     private readonly usersRepository: UsersRepository,
     private readonly schoolMembershipsService: SchoolMembershipsService,
+
+    @Inject(forwardRef(() => SchoolPaymentAccessService))
+    private readonly schoolPaymentAccessService: SchoolPaymentAccessService,
 
     @InjectConnection()
     private readonly connection: Connection,
@@ -231,6 +237,13 @@ export class SchoolsService {
       });
     }
 
+    const paymentAccess =
+      await this.schoolPaymentAccessService.evaluateSchoolDashboardAccess(
+        schoolDoc._id,
+        schoolDoc.accessMode,
+        member.role,
+      );
+
     let dashboard;
 
     switch (member.role) {
@@ -258,6 +271,7 @@ export class SchoolsService {
     return {
       school: schoolDoc,
       role: member.role,
+      paymentAccess,
       dashboard,
     };
   }

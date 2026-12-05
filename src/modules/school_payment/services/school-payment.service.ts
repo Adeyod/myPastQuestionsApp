@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  forwardRef,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -21,6 +23,7 @@ import { CreateSchoolPaymentRequestDto } from '../dto/create-school-payment-requ
 import {
   SchoolPaymentBillingType,
   SchoolPaymentPayerType,
+  SchoolPaymentProofStatus,
   SchoolPaymentPurchaseType,
   SchoolPaymentStatus,
 } from '../enums/school-payment.enum';
@@ -35,6 +38,8 @@ export class SchoolPaymentService {
     private readonly paymentSettingsRepository: SchoolPaymentSettingsRepository,
     private readonly academicSessionsService: AcademicSessionsService,
     private readonly academicPeriodsService: AcademicPeriodsService,
+
+    @Inject(forwardRef(() => SchoolsService))
     private readonly schoolsService: SchoolsService,
   ) {}
 
@@ -229,7 +234,6 @@ export class SchoolPaymentService {
     user: JwtUser,
     school: SchoolDocument,
     transferReference: string,
-    transferPayerName: string,
     proofUrl?: string,
   ) {
     const payId = new Types.ObjectId(paymentId);
@@ -277,10 +281,9 @@ export class SchoolPaymentService {
         {
           $set: {
             status: SchoolPaymentStatus.PAYMENT_SUBMITTED,
-            proofStatus: 'SUBMITTED',
-            transferReference,
-            transferPayerName,
-            proofUrl: proofUrl ?? null,
+            proofStatus: SchoolPaymentProofStatus.SUBMITTED,
+            bankTransferReference: transferReference,
+            proofOfPaymentUrl: proofUrl ?? null,
             paymentSubmittedAt: new Date(),
           },
         },
@@ -311,6 +314,32 @@ export class SchoolPaymentService {
         status: 404,
       });
     }
+
+    return response;
+  }
+
+  async findSchoolPaymentById(
+    paymentId: Types.ObjectId,
+    schoolId: Types.ObjectId,
+  ): Promise<SchoolPaymentDocument | null> {
+    const response = await this.paymentRepository.findSchoolPaymentById(
+      paymentId,
+      schoolId,
+    );
+
+    return response;
+  }
+
+  async findLatestSchoolAccessPayment(
+    schoolId: Types.ObjectId,
+    academicSessionId: Types.ObjectId,
+    academicPeriodIds: (Types.ObjectId | null)[],
+  ): Promise<SchoolPaymentDocument | null> {
+    const response = await this.paymentRepository.findLatestSchoolAccessPayment(
+      schoolId,
+      academicSessionId,
+      academicPeriodIds,
+    );
 
     return response;
   }

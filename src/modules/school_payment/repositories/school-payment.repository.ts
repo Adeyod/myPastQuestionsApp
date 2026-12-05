@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { SchoolPaymentStatus } from '../enums/school-payment.enum';
+import {
+  SchoolPaymentPurchaseType,
+  SchoolPaymentStatus,
+} from '../enums/school-payment.enum';
 import {
   SchoolPayment,
   SchoolPaymentDocument,
@@ -132,7 +135,7 @@ export class SchoolPaymentRepository {
   ): Promise<SchoolPaymentDocument | null> {
     const response = await this.schoolPaymentModel.findOne({
       schoolId,
-      transferReference: reference,
+      bankTransferReference: reference,
     });
 
     return response;
@@ -148,6 +151,24 @@ export class SchoolPaymentRepository {
       { $set: update },
       { returnDocument: 'after', runValidators: true },
     );
+
+    return response;
+  }
+
+  async findLatestSchoolAccessPayment(
+    schoolId: Types.ObjectId,
+    academicSessionId: Types.ObjectId,
+    academicPeriodIds: (Types.ObjectId | null)[],
+  ): Promise<SchoolPaymentDocument | null> {
+    const response = await this.schoolPaymentModel
+      .findOne({
+        schoolId,
+        purchaseType: SchoolPaymentPurchaseType.SCHOOL_ACCESS,
+        academicSessionId,
+        academicPeriodId: { $in: academicPeriodIds },
+      })
+      .sort({ createdAt: -1 })
+      .exec();
 
     return response;
   }

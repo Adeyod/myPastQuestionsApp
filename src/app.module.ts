@@ -50,6 +50,7 @@ import { TeachingAssignmentsModule } from './modules/teaching-assignments/teachi
 import { SchoolAssessmentMarkingsModule } from './modules/school-assessment-markings/school-assessment-markings.module';
 import { SchoolPracticesModule } from './modules/school-practices/school-practices.module';
 import { SchoolPaymentModule } from './modules/school_payment/school_payment.module';
+import { SchoolPaymentAccessModule } from './modules/school-payment-access/school-payment-access.module';
 
 @Module({
   imports: [
@@ -161,6 +162,7 @@ import { SchoolPaymentModule } from './modules/school_payment/school_payment.mod
     SchoolAssessmentMarkingsModule,
     SchoolPracticesModule,
     SchoolPaymentModule,
+    SchoolPaymentAccessModule,
   ],
   controllers: [AppController],
   providers: [AppService],

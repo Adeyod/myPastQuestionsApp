@@ -271,7 +271,6 @@ export class SchoolPaymentController {
       user,
       school,
       body.transferReference,
-      body.transferPayerName,
       body.proofUrl,
     );
 

@@ -13,6 +13,7 @@ import {
   SchoolAccessPinStatus,
   SchoolEntitlementStatus,
   SchoolPaymentPurchaseType,
+  SchoolPaymentStatus,
 } from '../enums/school-payment.enum';
 import { SchoolAccessEntitlementRepository } from '../repositories/school-access-entitlement.repository';
 import { SchoolAccessPinRepository } from '../repositories/school-access-pin.repository';
@@ -53,6 +54,14 @@ export class SchoolAccessPinService {
         message: 'Payment request not found.',
         success: false,
         status: 404,
+      });
+    }
+
+    if (payment.status !== SchoolPaymentStatus.CONFIRMED) {
+      throw new BadRequestException({
+        message: 'PIN can only be generated for a confirmed payment.',
+        success: false,
+        status: 400,
       });
     }
 
