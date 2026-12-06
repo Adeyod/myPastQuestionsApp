@@ -82,16 +82,19 @@ export class AdminSchoolPaymentController {
     required: true,
     example: '394ir-84736e5362-yw7qy3i38',
   })
-  @SuccessMessage('Payment fulfilment retry processed.')
+  @SuccessMessage(
+    'Payment confirmed and school subscription activated successfully.',
+  )
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Retry failed payment fulfilment.',
     description:
-      'Allows a platform admin to retry PIN issuance for a previously confirmed payment whose fulfilment failed.',
+      'Allows a platform admin to retry activation of a school annual subscription after payment fulfilment has failed.',
   })
   @ApiResponse({
     status: 200,
-    description: 'Payment fulfilment retry processed.',
+    description:
+      'Payment confirmed and school subscription activated successfully.',
     type: ApiResponseDto,
   })
   @ApiResponse({
@@ -122,7 +125,7 @@ export class AdminSchoolPaymentController {
   @SuccessMessage('Payment confirmation successfully.')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Fetch Schools pending payments.',
+    summary: 'Confirm School pending payment.',
     description:
       'This is the endpoint that platform admin is going to use to confirm pending payment.',
   })

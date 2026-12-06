@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types, UpdateWriteOpResult } from 'mongoose';
 import { SchoolEntitlementStatus } from '../enums/school-payment.enum';
@@ -17,67 +17,58 @@ export class SchoolAccessEntitlementRepository {
   async createSchoolAccessEntitlement(
     data: Partial<SchoolAccessEntitlement>,
   ): Promise<SchoolAccessEntitlementDocument> {
-    const response = await new this.entitlementModel(data).save();
+    if (!data.schoolPaymentId) {
+      throw new BadRequestException({
+        message: 'School payment ID is required to create an entitlement.',
+        success: false,
+        status: 400,
+      });
+    }
 
-    return response;
+    try {
+      const response = await this.entitlementModel.findOneAndUpdate(
+        { schoolPaymentId: data.schoolPaymentId },
+        { $setOnInsert: data },
+        {
+          returnDocument: 'after',
+          upsert: true,
+          runValidators: true,
+        },
+      );
+
+      if (!response) {
+        throw new BadRequestException({
+          message: 'Unable to create school subscription entitlement.',
+          success: false,
+          status: 400,
+        });
+      }
+
+      return response;
+    } catch (error: unknown) {
+      const mongoError = error as { code?: number };
+
+      if (mongoError.code === 11000) {
+        const existing = await this.entitlementModel.findOne({
+          schoolPaymentId: data.schoolPaymentId,
+        });
+
+        if (existing) {
+          return existing;
+        }
+      }
+
+      throw error;
+    }
   }
 
-  async findSchoolPeriodSessionLevelEntitlement(
+  async findLatestSchoolSubscription(
     schoolId: Types.ObjectId,
-    academicSessionId: Types.ObjectId,
-    academicPeriodId: Types.ObjectId,
   ): Promise<SchoolAccessEntitlementDocument | null> {
-    const now = new Date();
-
     const response = await this.entitlementModel
-      .findOne({
-        schoolId,
-        academicSessionId,
-        academicPeriodId: academicPeriodId,
-        status: SchoolEntitlementStatus.ACTIVE,
-        startsAt: { $lte: now },
-        endsAt: { $gte: now },
-      })
-      .sort({ endsAt: -1 });
-
-    return response;
-  }
-  async findSchoolSessionLevelEntitlement(
-    schoolId: Types.ObjectId,
-    academicSessionId: Types.ObjectId,
-  ): Promise<SchoolAccessEntitlementDocument | null> {
-    const now = new Date();
-
-    const response = await this.entitlementModel
-      .findOne({
-        schoolId,
-        academicSessionId,
-        academicPeriodId: null,
-        status: SchoolEntitlementStatus.ACTIVE,
-        startsAt: { $lte: now },
-        endsAt: { $gte: now },
-      })
-      .sort({ endsAt: -1 });
-
-    return response;
-  }
-  async findSchoolAccessEntitlement(
-    schoolId: Types.ObjectId,
-    academicSessionId: Types.ObjectId,
-    academicPeriodId?: Types.ObjectId,
-  ): Promise<SchoolAccessEntitlementDocument | null> {
-    const now = new Date();
-
-    const response = await this.entitlementModel.findOne({
-      schoolId,
-      academicSessionId,
-      // ...(academicPeriodId ? { academicPeriodId } : {}),
-      academicPeriodId: academicPeriodId ?? null,
-      status: SchoolEntitlementStatus.ACTIVE,
-      startsAt: { $lte: now },
-      endsAt: { $gte: now },
-      $expr: { $lt: ['$seatsConsumed', '$seatsPurchased'] },
-    });
+      .findOne({ schoolId, status: SchoolEntitlementStatus.ACTIVE })
+      .sort({ endsAt: -1 })
+      .exec();
 
     return response;
   }
@@ -92,7 +83,7 @@ export class SchoolAccessEntitlementRepository {
         _id: entitlement._id,
         status: SchoolEntitlementStatus.ACTIVE,
         startsAt: { $lte: now },
-        endsAt: { $gte: now },
+        endsAt: { $gt: now },
         $expr: { $lt: ['$seatsConsumed', '$seatsPurchased'] },
       },
       { $inc: { seatsConsumed: 1 } },
@@ -114,6 +105,41 @@ export class SchoolAccessEntitlementRepository {
         $inc: { seatsConsumed: -1 },
       },
     );
+
+    return response;
+  }
+
+  async findActiveSchoolSubscription(
+    schoolId: Types.ObjectId,
+  ): Promise<SchoolAccessEntitlementDocument | null> {
+    const now = new Date();
+
+    const response = await this.entitlementModel
+      .findOne({
+        schoolId,
+        status: SchoolEntitlementStatus.ACTIVE,
+        startsAt: { $lte: now },
+        endsAt: { $gt: now },
+      })
+      .sort({ endsAt: -1 });
+
+    return response;
+  }
+
+  async findSchoolSubscriptionWithAvailableSeats(
+    schoolId: Types.ObjectId,
+  ): Promise<SchoolAccessEntitlementDocument | null> {
+    const now = new Date();
+
+    const response = await this.entitlementModel
+      .findOne({
+        schoolId,
+        status: SchoolEntitlementStatus.ACTIVE,
+        startsAt: { $lte: now },
+        endsAt: { $gt: now },
+        $expr: { $lt: ['$seatsConsumed', '$seatsPurchased'] },
+      })
+      .sort({ endsAt: -1 });
 
     return response;
   }

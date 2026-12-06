@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import {
   SchoolPaymentFulfillmentStatus,
+  SchoolPaymentPayerType,
   SchoolPaymentProofStatus,
   SchoolPaymentPurchaseType,
   SchoolPaymentStatus,
@@ -115,7 +116,7 @@ export class SchoolPaymentRepository {
         },
       },
       {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
       },
     );
@@ -143,7 +144,7 @@ export class SchoolPaymentRepository {
         },
       },
       {
-        new: true,
+        returnDocument: 'after',
         runValidators: true,
       },
     );
@@ -179,6 +180,8 @@ export class SchoolPaymentRepository {
   async findPendingPayments(): Promise<SchoolPaymentDocument[]> {
     const response = await this.schoolPaymentModel
       .find({
+        payerType: SchoolPaymentPayerType.SCHOOL,
+        purchaseType: SchoolPaymentPurchaseType.SCHOOL_ACCESS,
         status: {
           $in: [
             SchoolPaymentStatus.PENDING_PAYMENT,
@@ -248,15 +251,33 @@ export class SchoolPaymentRepository {
 
   async findLatestSchoolAccessPayment(
     schoolId: Types.ObjectId,
-    academicSessionId: Types.ObjectId,
-    academicPeriodIds: (Types.ObjectId | null)[],
   ): Promise<SchoolPaymentDocument | null> {
     const response = await this.schoolPaymentModel
       .findOne({
         schoolId,
+        payerType: SchoolPaymentPayerType.SCHOOL,
         purchaseType: SchoolPaymentPurchaseType.SCHOOL_ACCESS,
-        academicSessionId,
-        academicPeriodId: { $in: academicPeriodIds },
+      })
+      .sort({ createdAt: -1 })
+      .exec();
+
+    return response;
+  }
+
+  async findOutstandingSchoolAccessPayment(
+    schoolId: Types.ObjectId,
+  ): Promise<SchoolPaymentDocument | null> {
+    const response = await this.schoolPaymentModel
+      .findOne({
+        schoolId,
+        payerType: SchoolPaymentPayerType.SCHOOL,
+        purchaseType: SchoolPaymentPurchaseType.SCHOOL_ACCESS,
+        status: {
+          $in: [
+            SchoolPaymentStatus.PENDING_PAYMENT,
+            SchoolPaymentStatus.PAYMENT_SUBMITTED,
+          ],
+        },
       })
       .sort({ createdAt: -1 })
       .exec();

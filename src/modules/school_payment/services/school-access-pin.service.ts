@@ -102,8 +102,6 @@ export class SchoolAccessPinService {
           schoolId: payment.schoolId,
           pinHash: this.hashPin(plainPin),
           encryptedPin: this.encryptPin(plainPin),
-          academicSessionId: payment.academicSessionId,
-          academicPeriodId: payment.academicPeriodId,
           seatsPurchased: payment.quantity,
           status: SchoolAccessPinStatus.ISSUED,
         },
@@ -180,19 +178,19 @@ export class SchoolAccessPinService {
       endsAt = period.endDate;
     }
 
+    const data = {
+      schoolId: new Types.ObjectId(schoolId),
+      schoolPaymentId: pinRecord.schoolPaymentId,
+      seatsPurchased: pinRecord.seatsPurchased,
+      seatsConsumed: 0,
+      startsAt,
+      endsAt,
+      status: SchoolEntitlementStatus.ACTIVE,
+    };
+
     const entitlement =
       await this.schoolAccessEntitlementRepository.createSchoolAccessEntitlement(
-        {
-          schoolId: new Types.ObjectId(schoolId),
-          schoolPaymentId: pinRecord.schoolPaymentId,
-          academicSessionId: pinRecord.academicSessionId,
-          academicPeriodId: pinRecord.academicPeriodId,
-          seatsPurchased: pinRecord.seatsPurchased,
-          seatsConsumed: 0,
-          startsAt,
-          endsAt,
-          status: SchoolEntitlementStatus.ACTIVE,
-        },
+        data,
       );
 
     return {
@@ -205,19 +203,28 @@ export class SchoolAccessPinService {
     schoolId: string,
     membershipId: string,
     userId: string,
-    academicSessionId: string,
-    academicPeriodId?: string,
   ) {
+    if (
+      !Types.ObjectId.isValid(schoolId) ||
+      !Types.ObjectId.isValid(membershipId) ||
+      !Types.ObjectId.isValid(userId)
+    ) {
+      throw new BadRequestException({
+        message: 'Invalid school, membership, or user ID.',
+        success: false,
+        status: 400,
+      });
+    }
+
     const now = new Date();
 
-    const accPeriod = academicPeriodId
-      ? new Types.ObjectId(academicPeriodId)
-      : undefined;
+    const schoolObjectId = new Types.ObjectId(schoolId);
+    const membershipObjectId = new Types.ObjectId(membershipId);
+    const userObjectId = new Types.ObjectId(userId);
+
     const entitlement =
-      await this.schoolAccessEntitlementRepository.findSchoolAccessEntitlement(
-        new Types.ObjectId(schoolId),
-        new Types.ObjectId(academicSessionId),
-        accPeriod,
+      await this.schoolAccessEntitlementRepository.findSchoolSubscriptionWithAvailableSeats(
+        schoolObjectId,
       );
 
     if (!entitlement) {
@@ -231,7 +238,7 @@ export class SchoolAccessPinService {
     const existing =
       await this.schoolSeatAllocationRepository.findSchoolSeatAllocation(
         entitlement._id,
-        new Types.ObjectId(membershipId),
+        membershipObjectId,
       );
 
     if (existing) {
@@ -254,18 +261,22 @@ export class SchoolAccessPinService {
     try {
       return await this.schoolSeatAllocationRepository.createSchoolSeat({
         entitlementId: entitlement._id,
-        schoolId: new Types.ObjectId(schoolId),
-        studentMembershipId: new Types.ObjectId(membershipId),
-        studentUserId: new Types.ObjectId(userId),
+        schoolId: schoolObjectId,
+        studentMembershipId: membershipObjectId,
+        studentUserId: userObjectId,
       });
     } catch (error) {
       const allocation =
         await this.schoolSeatAllocationRepository.findSchoolSeatAllocation(
           entitlement._id,
-          new Types.ObjectId(membershipId),
+          membershipObjectId,
         );
 
       if (allocation) {
+        await this.schoolAccessEntitlementRepository.findSchoolAccessEntitlementAndDecreaseSeatConsumed(
+          updated._id,
+        );
+
         return allocation;
       }
 

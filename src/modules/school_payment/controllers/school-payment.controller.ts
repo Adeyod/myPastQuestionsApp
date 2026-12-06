@@ -50,7 +50,7 @@ export class SchoolPaymentController {
 
   @Get('bank-details')
   @SuccessMessage('Bank details fetched successfully.')
-  @HttpCode(HttpStatus.CREATED)
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Create School payment request.',
     description:
@@ -144,70 +144,70 @@ export class SchoolPaymentController {
     return response;
   }
 
-  @Post('student-payment-request')
-  @UseGuards(
-    JwtAuthGuard,
-    DeviceSessionGuard,
-    RolesGuard,
-    SchoolMembershipGuard,
-    SchoolRolesGuard,
-  )
-  @Roles(Role.USER)
-  @SchoolRoles(SchoolRole.STUDENT)
-  @ApiBearerAuth('JWT-auth')
-  @ApiHeader({
-    name: 'x-school-subdomain',
-    description: 'Subdomain identifying the school being accessed.',
-    required: true,
-    example: 'csae',
-  })
-  @ApiHeader({
-    name: 'x-device-id',
-    description: 'Unique device identifier for the user session',
-    required: true,
-    example: '394ir-84736e5362-yw7qy3i38',
-  })
-  @SuccessMessage('Student payment request created successfully.')
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({
-    summary: 'Create Student payment request.',
-    description:
-      'This is the endpoint that student is going to use to create student payment request.',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Student payment request created successfully.',
-    type: ApiResponseDto,
-  })
-  @ApiResponse({
-    status: 400,
-    description: 'Bad request. Unable to create student payment request.',
-  })
-  @ApiResponse({
-    status: 500,
-    description: 'Internal server error',
-  })
-  @ApiResponse({
-    status: 429,
-    description: 'Too many requests. Rate limit exceeded',
-  })
-  async createStudentPaymentRequest(
-    @CurrentSchool() school: SchoolDocument,
-    @CurrentSchoolMembership() member: SchoolMembershipDocument,
-    @GetCurrentUser() user: JwtUser,
-    @Body() dto: CreateSchoolPaymentRequestDto,
-  ) {
-    const userId = user.sub.toString();
+  // @Post('student-payment-request')
+  // @UseGuards(
+  //   JwtAuthGuard,
+  //   DeviceSessionGuard,
+  //   RolesGuard,
+  //   SchoolMembershipGuard,
+  //   SchoolRolesGuard,
+  // )
+  // @Roles(Role.USER)
+  // @SchoolRoles(SchoolRole.STUDENT)
+  // @ApiBearerAuth('JWT-auth')
+  // @ApiHeader({
+  //   name: 'x-school-subdomain',
+  //   description: 'Subdomain identifying the school being accessed.',
+  //   required: true,
+  //   example: 'csae',
+  // })
+  // @ApiHeader({
+  //   name: 'x-device-id',
+  //   description: 'Unique device identifier for the user session',
+  //   required: true,
+  //   example: '394ir-84736e5362-yw7qy3i38',
+  // })
+  // @SuccessMessage('Student payment request created successfully.')
+  // @HttpCode(HttpStatus.CREATED)
+  // @ApiOperation({
+  //   summary: 'Create Student payment request.',
+  //   description:
+  //     'This is the endpoint that student is going to use to create student payment request.',
+  // })
+  // @ApiResponse({
+  //   status: 200,
+  //   description: 'Student payment request created successfully.',
+  //   type: ApiResponseDto,
+  // })
+  // @ApiResponse({
+  //   status: 400,
+  //   description: 'Bad request. Unable to create student payment request.',
+  // })
+  // @ApiResponse({
+  //   status: 500,
+  //   description: 'Internal server error',
+  // })
+  // @ApiResponse({
+  //   status: 429,
+  //   description: 'Too many requests. Rate limit exceeded',
+  // })
+  // async createStudentPaymentRequest(
+  //   @CurrentSchool() school: SchoolDocument,
+  //   @CurrentSchoolMembership() member: SchoolMembershipDocument,
+  //   @GetCurrentUser() user: JwtUser,
+  //   @Body() dto: CreateSchoolPaymentRequestDto,
+  // ) {
+  //   const userId = user.sub.toString();
 
-    const response = await this.service.createStudentPaymentRequest(
-      userId,
-      member,
-      dto,
-      school._id.toString(),
-    );
+  //   const response = await this.service.createStudentPaymentRequest(
+  //     userId,
+  //     member,
+  //     dto,
+  //     school._id.toString(),
+  //   );
 
-    return response;
-  }
+  //   return response;
+  // }
 
   @Post('submit-payment-evidence/:paymentId')
   @UseGuards(
@@ -218,7 +218,7 @@ export class SchoolPaymentController {
     SchoolRolesGuard,
   )
   @Roles(Role.USER)
-  @SchoolRoles(SchoolRole.OWNER, SchoolRole.ADMIN, SchoolRole.STUDENT)
+  @SchoolRoles(SchoolRole.OWNER, SchoolRole.ADMIN)
   @ApiBearerAuth('JWT-auth')
   @ApiHeader({
     name: 'x-school-subdomain',
@@ -259,12 +259,14 @@ export class SchoolPaymentController {
   async submitPaymentEvidence(
     @Param('paymentId') paymentId: string,
     @CurrentSchool() school: SchoolDocument,
+    @CurrentSchoolMembership() membership: SchoolMembershipDocument,
     @GetCurrentUser() user: JwtUser,
     @Body() body: SubmitSchoolPaymentEvidenceDto,
   ) {
     const response = await this.service.submitPaymentEvidence(
       paymentId,
       user,
+      membership,
       school,
       body.transferPayerName,
       body.transferReference,
@@ -283,7 +285,7 @@ export class SchoolPaymentController {
     SchoolRolesGuard,
   )
   @Roles(Role.USER)
-  @SchoolRoles(SchoolRole.ADMIN, SchoolRole.OWNER, SchoolRole.STUDENT)
+  @SchoolRoles(SchoolRole.ADMIN, SchoolRole.OWNER)
   @ApiBearerAuth('JWT-auth')
   @ApiHeader({
     name: 'x-school-subdomain',
@@ -298,7 +300,7 @@ export class SchoolPaymentController {
     example: '394ir-84736e5362-yw7qy3i38',
   })
   @SuccessMessage('Payment requests fetched successfully.')
-  @HttpCode(HttpStatus.CREATED)
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Fetch payment request.',
     description:
@@ -339,9 +341,8 @@ export class SchoolPaymentController {
     SchoolRolesGuard,
   )
   @Roles(Role.USER)
-  @SchoolRoles(SchoolRole.ADMIN, SchoolRole.OWNER, SchoolRole.STUDENT)
+  @SchoolRoles(SchoolRole.ADMIN, SchoolRole.OWNER)
   @ApiBearerAuth('JWT-auth')
-  @ApiHeader({ name: 'x-device-id', required: true })
   @ApiHeader({
     name: 'x-school-subdomain',
     description: 'Subdomain identifying the school being accessed.',
@@ -354,21 +355,20 @@ export class SchoolPaymentController {
     required: true,
     example: '394ir-84736e5362-yw7qy3i38',
   })
-  @SuccessMessage('Student payment request created successfully.')
-  @HttpCode(HttpStatus.CREATED)
+  @SuccessMessage('Payment request fetched successfully.')
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Create Student payment request.',
-    description:
-      'This is the endpoint that student is going to use to create student payment request.',
+    summary: 'Get school payment request details.',
+    description: 'Fetches a school subscription payment request.',
   })
   @ApiResponse({
     status: 200,
-    description: 'Student payment request created successfully.',
+    description: 'Payment request fetched successfully.',
     type: ApiResponseDto,
   })
   @ApiResponse({
     status: 400,
-    description: 'Bad request. Unable to create student payment request.',
+    description: 'Bad request. Unable to fetch payment request.',
   })
   @ApiResponse({
     status: 500,
@@ -384,12 +384,7 @@ export class SchoolPaymentController {
     @CurrentSchoolMembership() member: SchoolMembershipDocument,
     @GetCurrentUser() user: JwtUser,
   ) {
-    const response = await this.service.getPaymentById(
-      paymentId,
-      user,
-      member,
-      school,
-    );
+    const response = await this.service.getPaymentById(paymentId, school);
 
     return response;
   }
@@ -406,7 +401,9 @@ export class SchoolPaymentController {
   })
   @SuccessMessage('Payment details fetched successfully.')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Get school payment details' })
+  @ApiOperation({
+    summary: 'Get school payment details. This is for platform admin usage.',
+  })
   @ApiResponse({
     status: 200,
     description: 'Payment details fetched successfully.',

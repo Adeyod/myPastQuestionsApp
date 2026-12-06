@@ -15,11 +15,17 @@ export class SchoolPaymentSettings {
   })
   currency!: string;
 
-  @Prop({ type: Number, required: true, default: 400000 })
-  schoolSeatPricePerPeriodKobo!: number;
-
-  @Prop({ type: Number, required: true, default: 500000 })
-  studentPinPricePerPeriodKobo!: number;
+  @Prop({
+    type: Number,
+    required: true,
+    default: 400000,
+    min: 1,
+    validate: {
+      validator: Number.isSafeInteger,
+      message: 'Annual seat price must be a positive whole number.',
+    },
+  })
+  schoolSeatPricePerYearKobo!: number;
 
   @Prop({
     type: Number,
@@ -32,9 +38,6 @@ export class SchoolPaymentSettings {
     },
   })
   minimumSchoolSeats!: number;
-
-  @Prop({ type: Number, required: true, default: 15, min: 0, max: 100 })
-  sessionDiscountPercent!: number;
 
   @Prop({ type: String, required: true, trim: true })
   bankName!: string;

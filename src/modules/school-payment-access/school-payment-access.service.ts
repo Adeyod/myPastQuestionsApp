@@ -1,7 +1,6 @@
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { Types } from 'mongoose';
-import { AcademicPeriodsService } from '../academic-periods/academic-periods.service';
-import { AcademicSessionsService } from '../academic-sessions/academic-sessions.service';
+
 import { SchoolAccessEntitlementService } from '../school_payment/services/school-access-entitlement.service';
 import { SchoolPaymentService } from '../school_payment/services/school-payment.service';
 
@@ -19,8 +18,6 @@ export interface SchoolPaymentAccessResult {
 @Injectable()
 export class SchoolPaymentAccessService {
   constructor(
-    private readonly academicSessionsService: AcademicSessionsService,
-    private readonly academicPeriodService: AcademicPeriodsService,
     private readonly schoolAccessEntitlementService: SchoolAccessEntitlementService,
 
     @Inject(forwardRef(() => SchoolPaymentService))
@@ -32,6 +29,7 @@ export class SchoolPaymentAccessService {
     accessMode: string,
     role: string,
   ): Promise<SchoolPaymentAccessResult> {
+    // Legacy STUDENT_PIN mode remains supported for now.
     if (accessMode === 'STUDENT_PIN') {
       const isStaff = ['OWNER', 'ADMIN', 'TEACHER'].includes(role);
 
@@ -58,55 +56,22 @@ export class SchoolPaymentAccessService {
       );
     }
 
-    const now = new Date();
-
-    const activeSession =
-      await this.academicSessionsService.getSchoolActiveAcademicSession(
-        schoolId.toString(),
-      );
-
-    const activePeriod =
-      await this.academicPeriodService.findActiveAcademicPeriodInASession(
-        schoolId.toString(),
-        activeSession._id.toString(),
-      );
-
-    let entitlement =
-      await this.schoolAccessEntitlementService.findSchoolSessionLevelEntitlement(
+    // Check the school's annual subscription.
+    const entitlement =
+      await this.schoolAccessEntitlementService.findActiveSchoolSubscription(
         schoolId,
-        activeSession._id,
       );
-
-    if (!entitlement && activePeriod) {
-      entitlement =
-        await this.schoolAccessEntitlementService.findSchoolPeriodSessionLevelEntitlement(
-          schoolId,
-          activeSession._id,
-          activePeriod._id,
-        );
-    }
-
-    const applicablePeriodIds: (Types.ObjectId | null)[] = activePeriod
-      ? [null, activePeriod._id]
-      : [null];
-
-    const latestPayment = entitlement
-      ? await this.schoolPaymentService.findSchoolPaymentById(
-          entitlement.schoolPaymentId,
-          schoolId,
-        )
-      : await this.schoolPaymentService.findLatestSchoolAccessPayment(
-          schoolId,
-          activeSession._id,
-          applicablePeriodIds,
-        );
-
-    const schoolPaymentStatus = latestPayment?.status ?? 'NOT_PURCHASED';
 
     if (entitlement) {
+      const latestPayment =
+        await this.schoolPaymentService.findSchoolPaymentById(
+          entitlement.schoolPaymentId,
+          schoolId,
+        );
+
       return {
         accessMode,
-        schoolPaymentStatus,
+        schoolPaymentStatus: latestPayment?.status ?? 'CONFIRMED',
         subscriptionStatus: 'ACTIVE',
         schoolSubscriptionActive: true,
         studentPaymentRequired: false,
@@ -116,6 +81,12 @@ export class SchoolPaymentAccessService {
           'Your school subscription is active. You can access the dashboard.',
       };
     }
+
+    // No active entitlement: inspect the latest school subscription payment.
+    const latestPayment =
+      await this.schoolPaymentService.findLatestSchoolAccessPayment(schoolId);
+
+    const schoolPaymentStatus = latestPayment?.status ?? 'NOT_PURCHASED';
 
     const subscriptionStatus = this.getSubscriptionStatus(
       latestPayment?.status,
@@ -179,10 +150,10 @@ export class SchoolPaymentAccessService {
 
     if (paymentStatus === 'CONFIRMED') {
       if (fulfillmentStatus === 'COMPLETED') {
-        return 'Your payment is confirmed. Redeem your school activation PIN to activate the subscription.';
+        return 'Your payment is confirmed, but your school subscription is not currently active. Please contact support if this persists.';
       }
 
-      return 'Your payment is confirmed. Your school activation PIN is being prepared.';
+      return 'Your payment is confirmed. Your school subscription activation is being processed.';
     }
 
     if (paymentStatus === 'REJECTED') {

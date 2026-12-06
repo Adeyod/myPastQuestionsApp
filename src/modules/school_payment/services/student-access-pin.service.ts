@@ -48,59 +48,6 @@ export class StudentAccessPinService {
     return randomBytes(6).toString('hex').toUpperCase();
   }
 
-  // async issuePinsForConfirmedPayment(
-  //   paymentId: string,
-  //   schoolId: Types.ObjectId,
-  // ) {
-  //   const payment = await this.paymentRepository.findSchoolPaymentById(
-  //     new Types.ObjectId(paymentId),
-  //     schoolId,
-  //   );
-
-  //   if (!payment) {
-  //     throw new NotFoundException({
-  //       message: 'Payment request not found.',
-  //       success: false,
-  //       status: 404,
-  //     });
-  //   }
-
-  //   if (
-  //     payment.purchaseType !== SchoolPaymentPurchaseType.STUDENT_PIN_BATCH &&
-  //     payment.purchaseType !== SchoolPaymentPurchaseType.STUDENT_PIN_SINGLE
-  //   ) {
-  //     throw new BadRequestException({
-  //       message: 'This payment is not a student PIN purchase.',
-  //       success: false,
-  //       status: 400,
-  //     });
-  //   }
-
-  //   const pins: string[] = [];
-  //   const records: Partial<StudentAccessPinDocument>[] = [];
-
-  //   for (let i = 0; i < payment.quantity; i++) {
-  //     const pin = this.generatePin();
-  //     pins.push(pin);
-
-  //     records.push({
-  //       schoolPaymentId: payment._id,
-  //       schoolId: payment.schoolId,
-  //       source: payment.schoolId
-  //         ? StudentAccessPinSource.SCHOOL_BATCH
-  //         : StudentAccessPinSource.DIRECT_PURCHASE,
-  //       pinHash: this.hashPin(pin),
-  //       academicSessionId: payment.academicSessionId,
-  //       academicPeriodId: payment.academicPeriodId,
-  //       status: StudentAccessPinStatus.AVAILABLE,
-  //     });
-  //   }
-
-  //   await this.pinRepository.createMany(records);
-
-  //   return { pins };
-  // }
-
   async issuePinsForConfirmedPayment(
     paymentId: string,
     schoolId: Types.ObjectId,
@@ -161,8 +108,6 @@ export class StudentAccessPinService {
           : StudentAccessPinSource.DIRECT_PURCHASE,
         pinHash: this.hashPin(plainPin),
         encryptedPin: this.encryptPin(plainPin),
-        academicSessionId: payment.academicSessionId,
-        academicPeriodId: payment.academicPeriodId,
         status: StudentAccessPinStatus.AVAILABLE,
       };
 

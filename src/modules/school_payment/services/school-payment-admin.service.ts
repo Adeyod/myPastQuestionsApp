@@ -7,20 +7,17 @@ import { Types } from 'mongoose';
 import { UpdateSchoolPaymentSettingsDto } from '../dto/update-school-payment-settings.dto';
 import {
   SchoolPaymentFulfillmentStatus,
-  SchoolPaymentPurchaseType,
   SchoolPaymentStatus,
 } from '../enums/school-payment.enum';
 import { SchoolPaymentSettingsRepository } from '../repositories/school-payment-settings.repository';
 import { SchoolPaymentRepository } from '../repositories/school-payment.repository';
-import { SchoolAccessPinService } from './school-access-pin.service';
-import { StudentAccessPinService } from './student-access-pin.service';
+import { SchoolAccessEntitlementService } from './school-access-entitlement.service';
 
 @Injectable()
 export class SchoolPaymentAdminService {
   constructor(
     private readonly paymentRepository: SchoolPaymentRepository,
-    private readonly schoolAccessPinService: SchoolAccessPinService,
-    private readonly studentAccessPinService: StudentAccessPinService,
+    private readonly schoolAccessEntitlementService: SchoolAccessEntitlementService,
     private readonly settingsRepository: SchoolPaymentSettingsRepository,
   ) {}
 
@@ -53,7 +50,7 @@ export class SchoolPaymentAdminService {
     }
 
     if (!confirmed) {
-      return this.rejectPayment(
+      return await this.rejectPayment(
         paymentId,
         adminUserId,
         adminNote?.trim() || 'Payment was rejected.',
@@ -100,46 +97,52 @@ export class SchoolPaymentAdminService {
     }
 
     try {
-      let fulfillment: unknown;
-
-      if (
-        processingPayment.purchaseType ===
-        SchoolPaymentPurchaseType.SCHOOL_ACCESS
-      ) {
-        fulfillment =
-          await this.schoolAccessPinService.issuePinForConfirmedPayment(
-            paymentId,
-            processingPayment.schoolId.toString(),
-          );
-      } else {
-        fulfillment =
-          await this.studentAccessPinService.issuePinsForConfirmedPayment(
-            paymentId,
-            processingPayment.schoolId,
-          );
-      }
+      const fulfillment =
+        await this.schoolAccessEntitlementService.createEntitlementForConfirmedPayment(
+          processingPayment,
+        );
 
       const updatedPayment =
         await this.paymentRepository.updatePaymentFulfillmentStatus(
           payId,
-          SchoolPaymentFulfillmentStatus.PIN_ISSUED,
+          SchoolPaymentFulfillmentStatus.COMPLETED,
         );
 
       return {
-        message: 'Payment confirmed and PIN fulfilment completed.',
+        message:
+          'Payment confirmed and school subscription activated successfully.',
         payment: updatedPayment,
         fulfillment,
       };
     } catch (error: unknown) {
-      await this.paymentRepository.updatePaymentFulfillmentStatus(
-        payId,
-        SchoolPaymentFulfillmentStatus.FAILED,
-      );
+      const [payment, res] = await Promise.all([
+        this.paymentRepository.findById(payId),
+        this.paymentRepository.updatePaymentFulfillmentStatus(
+          payId,
+          SchoolPaymentFulfillmentStatus.FAILED,
+        ),
+      ]);
+
+      if (!payment) {
+        throw new NotFoundException({
+          message: 'Payment document not found.',
+          success: false,
+          status: 404,
+        });
+      }
+
+      if (!res) {
+        throw new BadRequestException({
+          message: 'Unable to update payment status.',
+          success: false,
+          status: 404,
+        });
+      }
 
       return {
         message:
-          'Payment confirmed successfully, but PIN fulfilment failed. It requires a fulfilment retry.',
-        payment: await this.paymentRepository.findById(payId),
+          'Payment confirmed successfully, but school subscription activation failed. It requires a fulfilment retry.',
+        payment,
         fulfillmentStatus: SchoolPaymentFulfillmentStatus.FAILED,
       };
     }
@@ -242,10 +245,11 @@ export class SchoolPaymentAdminService {
       await this.settingsRepository.findActiveSchoolPaymentSetting();
 
     if (!settings) {
-      return {
+      throw new NotFoundException({
         message: 'Payment settings have not been configured',
-        settings: null,
-      };
+        success: false,
+        status: 404,
+      });
     }
 
     return {
@@ -279,6 +283,28 @@ export class SchoolPaymentAdminService {
           status: 400,
         });
       }
+
+      if (
+        !Number.isInteger(dto.schoolSeatPricePerYearKobo) ||
+        dto.schoolSeatPricePerYearKobo! < 1
+      ) {
+        throw new BadRequestException({
+          message: 'A valid annual student seat price is required.',
+          success: false,
+          status: 400,
+        });
+      }
+
+      if (
+        !Number.isInteger(dto.minimumSchoolSeats) ||
+        dto.minimumSchoolSeats! < 1
+      ) {
+        throw new BadRequestException({
+          message: 'A valid minimum number of student seats is required.',
+          success: false,
+          status: 400,
+        });
+      }
     }
 
     const update: Record<string, any> = {
@@ -295,6 +321,14 @@ export class SchoolPaymentAdminService {
     if (dto.accountNumber) update.accountNumber = dto.accountNumber.trim();
 
     const settings = await this.settingsRepository.updateActiveSettings(update);
+
+    if (!settings) {
+      throw new NotFoundException({
+        message: 'Payment settings not found.',
+        success: false,
+        status: 404,
+      });
+    }
 
     return {
       message: 'Payment settings updated successfully',
@@ -354,46 +388,58 @@ export class SchoolPaymentAdminService {
     }
 
     try {
-      let fulfillment: unknown;
-
-      if (
-        processingPayment.purchaseType ===
-        SchoolPaymentPurchaseType.SCHOOL_ACCESS
-      ) {
-        fulfillment =
-          await this.schoolAccessPinService.issuePinForConfirmedPayment(
-            paymentId,
-            processingPayment.schoolId.toString(),
-          );
-      } else {
-        fulfillment =
-          await this.studentAccessPinService.issuePinsForConfirmedPayment(
-            paymentId,
-            processingPayment.schoolId,
-          );
-      }
+      const fulfillment =
+        await this.schoolAccessEntitlementService.createEntitlementForConfirmedPayment(
+          processingPayment,
+        );
 
       const updatedPayment =
         await this.paymentRepository.updatePaymentFulfillmentStatus(
           payId,
-          SchoolPaymentFulfillmentStatus.PIN_ISSUED,
+          SchoolPaymentFulfillmentStatus.COMPLETED,
         );
 
+      if (!updatedPayment) {
+        throw new BadRequestException({
+          message: 'Unable to update payment.',
+          success: false,
+          status: 400,
+        });
+      }
+
       return {
-        message: 'Payment fulfilment retry completed successfully.',
         payment: updatedPayment,
         fulfillment,
       };
     } catch (error: unknown) {
-      await this.paymentRepository.updatePaymentFulfillmentStatus(
-        payId,
-        SchoolPaymentFulfillmentStatus.FAILED,
-      );
+      const [payment, res] = await Promise.all([
+        this.paymentRepository.findById(payId),
+        this.paymentRepository.updatePaymentFulfillmentStatus(
+          payId,
+          SchoolPaymentFulfillmentStatus.FAILED,
+        ),
+      ]);
+
+      if (!payment) {
+        throw new NotFoundException({
+          message: 'Payment document not found.',
+          success: false,
+          status: 404,
+        });
+      }
+
+      if (!res) {
+        throw new BadRequestException({
+          message: 'Unable to update payment status.',
+          success: false,
+          status: 404,
+        });
+      }
 
       return {
         message:
-          'Payment remains confirmed, but PIN fulfilment retry failed again.',
-        payment: await this.paymentRepository.findById(payId),
+          'Payment remains confirmed, but fulfilment retry failed again.',
+        payment,
         fulfillmentStatus: SchoolPaymentFulfillmentStatus.FAILED,
       };
     }

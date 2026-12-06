@@ -27,7 +27,6 @@ export enum SchoolPaymentFulfillmentStatus {
   PENDING = 'PENDING',
   PROCESSING = 'PROCESSING',
   FAILED = 'FAILED',
-  PIN_ISSUED = 'PIN_ISSUED',
   COMPLETED = 'COMPLETED',
 }
 

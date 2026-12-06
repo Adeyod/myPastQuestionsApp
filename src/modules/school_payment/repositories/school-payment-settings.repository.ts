@@ -35,7 +35,7 @@ export class SchoolPaymentSettingsRepository {
     try {
       return await new this.settingsModel({
         ...update,
-        isActive: update.isActive ?? true,
+        isActive: true,
       }).save();
     } catch (error: unknown) {
       // Another request may have created the active settings record.
@@ -48,7 +48,7 @@ export class SchoolPaymentSettingsRepository {
       return await this.settingsModel.findOneAndUpdate(
         { isActive: true },
         {
-          $set: update,
+          $set: { ...update, isActive: true },
         },
         {
           returnDocument: 'after',

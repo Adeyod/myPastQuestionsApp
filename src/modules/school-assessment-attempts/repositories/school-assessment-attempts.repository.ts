@@ -232,7 +232,7 @@ export class SchoolAssessmentAttemptsRepository {
           },
         },
         {
-          new: true,
+          returnDocument: 'after',
           runValidators: true,
         },
       )
