@@ -1,6 +1,12 @@
-import { forwardRef, Inject, Injectable } from '@nestjs/common';
+import {
+  forwardRef,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Types } from 'mongoose';
 
+import { SchoolAccessEntitlementDocument } from '../school_payment/schemas/school-access-entitlement.schema';
 import { SchoolAccessEntitlementService } from '../school_payment/services/school-access-entitlement.service';
 import { SchoolPaymentService } from '../school_payment/services/school-payment.service';
 
@@ -57,11 +63,20 @@ export class SchoolPaymentAccessService {
     }
 
     // Check the school's annual subscription.
-    const entitlement =
-      await this.schoolAccessEntitlementService.findActiveSchoolSubscription(
-        schoolId,
-      );
+    let entitlement: SchoolAccessEntitlementDocument | null = null;
 
+    try {
+      entitlement =
+        await this.schoolAccessEntitlementService.findActiveSchoolSubscription(
+          schoolId,
+        );
+    } catch (error: unknown) {
+      if (!(error instanceof NotFoundException)) {
+        throw error;
+      }
+    }
+
+    // An active entitlement exists.
     if (entitlement) {
       const latestPayment =
         await this.schoolPaymentService.findSchoolPaymentById(
@@ -99,12 +114,60 @@ export class SchoolPaymentAccessService {
       schoolSubscriptionActive: false,
       studentPaymentRequired: false,
       studentPaymentStatus: 'NOT_REQUIRED',
-      canAccessDashboard: false,
+      canAccessDashboard: true,
       accessMessage: this.getAccessMessage(
         latestPayment?.status,
         latestPayment?.fulfillmentStatus,
       ),
     };
+
+    // const entitlement =
+    //   await this.schoolAccessEntitlementService.findActiveSchoolSubscription(
+    //     schoolId,
+    //   );
+
+    // if (entitlement) {
+    //   const latestPayment =
+    //     await this.schoolPaymentService.findSchoolPaymentById(
+    //       entitlement.schoolPaymentId,
+    //       schoolId,
+    //     );
+
+    //   return {
+    //     accessMode,
+    //     schoolPaymentStatus: latestPayment?.status ?? 'CONFIRMED',
+    //     subscriptionStatus: 'ACTIVE',
+    //     schoolSubscriptionActive: true,
+    //     studentPaymentRequired: false,
+    //     studentPaymentStatus: 'NOT_REQUIRED',
+    //     canAccessDashboard: true,
+    //     accessMessage:
+    //       'Your school subscription is active. You can access the dashboard.',
+    //   };
+    // }
+
+    // const latestPayment =
+    //   await this.schoolPaymentService.findLatestSchoolAccessPayment(schoolId);
+
+    // const schoolPaymentStatus = latestPayment?.status ?? 'NOT_PURCHASED';
+
+    // const subscriptionStatus = this.getSubscriptionStatus(
+    //   latestPayment?.status,
+    // );
+
+    // return {
+    //   accessMode,
+    //   schoolPaymentStatus,
+    //   subscriptionStatus,
+    //   schoolSubscriptionActive: false,
+    //   studentPaymentRequired: false,
+    //   studentPaymentStatus: 'NOT_REQUIRED',
+    //   canAccessDashboard: false,
+    //   accessMessage: this.getAccessMessage(
+    //     latestPayment?.status,
+    //     latestPayment?.fulfillmentStatus,
+    //   ),
+    // };
   }
 
   private getSubscriptionStatus(paymentStatus?: string): string {
