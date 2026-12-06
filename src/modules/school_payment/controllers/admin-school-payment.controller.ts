@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Patch,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -18,6 +19,7 @@ import { GetCurrentUser } from '../../../common/decorators/get-current-user.deco
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { SuccessMessage } from '../../../common/decorators/success-message.decorator';
 import { ApiResponseDto } from '../../../common/dto/api-response.dto';
+import { QueryWithPaginationDto } from '../../../common/dto/query-with-pagination';
 import { DeviceSessionGuard } from '../../../common/guards/device-session.guard';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
@@ -66,8 +68,8 @@ export class AdminSchoolPaymentController {
     status: 429,
     description: 'Too many requests. Rate limit exceeded',
   })
-  async getPendingPayments() {
-    const response = await this.schoolPaymentService.getPendingPayments();
+  async getPendingPayments(@Query() dto: QueryWithPaginationDto) {
+    const response = await this.schoolPaymentService.getPendingPayments(dto);
 
     return response;
   }

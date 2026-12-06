@@ -17,7 +17,7 @@ import { SchoolsService } from './schools.service';
     MongooseModule.forFeature([{ name: School.name, schema: SchoolSchema }]),
     AuthModule,
     UsersModule,
-    SchoolMembershipsModule,
+    forwardRef(() => SchoolMembershipsModule),
     forwardRef(() => SchoolPaymentAccessModule),
     MailModule,
     SchoolSecurityModule,

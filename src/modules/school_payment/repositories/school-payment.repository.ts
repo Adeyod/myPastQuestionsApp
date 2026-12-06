@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { QueryWithPaginationDto } from '../../../common/dto/query-with-pagination';
 import {
   SchoolPaymentFulfillmentStatus,
   SchoolPaymentPayerType,
@@ -169,27 +170,134 @@ export class SchoolPaymentRepository {
   async findSchoolPaymentsForUser(
     membershipId: Types.ObjectId,
     schoolId: Types.ObjectId,
-  ): Promise<SchoolPaymentDocument[]> {
-    const response = await this.schoolPaymentModel
-      .find({ schoolId, payerMembershipId: membershipId })
-      .sort({ createdAt: -1 });
+    dto: QueryWithPaginationDto,
+  ): Promise<{
+    paymentObj: SchoolPaymentDocument[];
+    totalPages: number;
+    totalCount: number;
+  }> {
+    const { page, limit, searchParams } = dto;
+
+    let query = this.schoolPaymentModel.find({
+      schoolId,
+      payerMembershipId: membershipId,
+    });
+
+    if (searchParams) {
+      const regex = new RegExp(searchParams, 'i');
+
+      query = query.where({
+        $or: [
+          { payerType: { $regex: regex } },
+          { purchaseType: { $regex: regex } },
+          { bankDetails: { $regex: regex } },
+          { rejectionReason: { $regex: regex } },
+          { adminNote: { $regex: regex } },
+        ],
+      });
+    }
+
+    const count = await query.clone().countDocuments();
+    let pages = 0;
+
+    if (page !== undefined && limit !== undefined && count !== 0) {
+      const offset = (page - 1) * limit;
+
+      query = query.skip(offset).limit(limit);
+      pages = Math.ceil(count / limit);
+
+      if (page > pages) {
+        throw new NotFoundException({
+          message: 'Page not found.',
+          success: false,
+          status: 404,
+        });
+      }
+    }
+
+    const myPayments = await query.sort({ createdAt: -1 });
+
+    if (myPayments.length === 0) {
+      throw new NotFoundException({
+        message: 'Payments not found.',
+        success: false,
+        status: 404,
+      });
+    }
+
+    const response = {
+      totalCount: count,
+      totalPages: pages,
+      paymentObj: myPayments,
+    };
 
     return response;
   }
 
-  async findPendingPayments(): Promise<SchoolPaymentDocument[]> {
-    const response = await this.schoolPaymentModel
-      .find({
-        payerType: SchoolPaymentPayerType.SCHOOL,
-        purchaseType: SchoolPaymentPurchaseType.SCHOOL_ACCESS,
-        status: {
-          $in: [
-            SchoolPaymentStatus.PENDING_PAYMENT,
-            SchoolPaymentStatus.PAYMENT_SUBMITTED,
-          ],
-        },
-      })
-      .sort({ createdAt: 1 });
+  async findPendingPayments(dto: QueryWithPaginationDto): Promise<{
+    paymentObj: SchoolPaymentDocument[];
+    totalPages: number;
+    totalCount: number;
+  }> {
+    const { page, limit, searchParams } = dto;
+    let query = this.schoolPaymentModel.find({
+      payerType: SchoolPaymentPayerType.SCHOOL,
+      purchaseType: SchoolPaymentPurchaseType.SCHOOL_ACCESS,
+      status: {
+        $in: [
+          SchoolPaymentStatus.PENDING_PAYMENT,
+          SchoolPaymentStatus.PAYMENT_SUBMITTED,
+        ],
+      },
+    });
+
+    if (searchParams) {
+      const regex = new RegExp(searchParams, 'i');
+
+      query = query.where({
+        $or: [
+          { payerType: { $regex: regex } },
+          { purchaseType: { $regex: regex } },
+          { bankDetails: { $regex: regex } },
+          { rejectionReason: { $regex: regex } },
+          { adminNote: { $regex: regex } },
+        ],
+      });
+    }
+
+    const count = await query.clone().countDocuments();
+    let pages = 0;
+
+    if (page !== undefined && limit !== undefined && count !== 0) {
+      const offset = (page - 1) * limit;
+
+      query = query.skip(offset).limit(limit);
+      pages = Math.ceil(count / limit);
+
+      if (page > pages) {
+        throw new NotFoundException({
+          message: 'Page not found.',
+          success: false,
+          status: 404,
+        });
+      }
+    }
+
+    const myPayments = await query.sort({ createdAt: -1 });
+
+    if (myPayments.length === 0) {
+      throw new NotFoundException({
+        message: 'Payments not found.',
+        success: false,
+        status: 404,
+      });
+    }
+
+    const response = {
+      totalCount: count,
+      totalPages: pages,
+      paymentObj: myPayments,
+    };
 
     return response;
   }
@@ -213,12 +321,63 @@ export class SchoolPaymentRepository {
 
   async findSchoolPayments(
     schoolId: Types.ObjectId,
-  ): Promise<SchoolPaymentDocument[]> {
-    const response = await this.schoolPaymentModel
-      .find({
-        schoolId,
-      })
-      .sort({ createdAt: 1 });
+    dto: QueryWithPaginationDto,
+  ): Promise<{
+    paymentObj: SchoolPaymentDocument[];
+    totalPages: number;
+    totalCount: number;
+  }> {
+    const { page, limit, searchParams } = dto;
+
+    let query = this.schoolPaymentModel.find({ schoolId });
+
+    if (searchParams) {
+      const regex = new RegExp(searchParams, 'i');
+
+      query = query.where({
+        $or: [
+          { payerType: { $regex: regex } },
+          { purchaseType: { $regex: regex } },
+          { bankDetails: { $regex: regex } },
+          { rejectionReason: { $regex: regex } },
+          { adminNote: { $regex: regex } },
+        ],
+      });
+    }
+
+    const count = await query.clone().countDocuments();
+    let pages = 0;
+
+    if (page !== undefined && limit !== undefined && count !== 0) {
+      const offset = (page - 1) * limit;
+
+      query = query.skip(offset).limit(limit);
+      pages = Math.ceil(count / limit);
+
+      if (page > pages) {
+        throw new NotFoundException({
+          message: 'Page not found.',
+          success: false,
+          status: 404,
+        });
+      }
+    }
+
+    const myPayments = await query.sort({ createdAt: -1 });
+
+    if (myPayments.length === 0) {
+      throw new NotFoundException({
+        message: 'Payments not found.',
+        success: false,
+        status: 404,
+      });
+    }
+
+    const response = {
+      totalCount: count,
+      totalPages: pages,
+      paymentObj: myPayments,
+    };
 
     return response;
   }

@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -22,6 +23,7 @@ import { Roles } from '../../../common/decorators/roles.decorator';
 import { SchoolRoles } from '../../../common/decorators/school-roles.decorator';
 import { SuccessMessage } from '../../../common/decorators/success-message.decorator';
 import { ApiResponseDto } from '../../../common/dto/api-response.dto';
+import { QueryWithPaginationDto } from '../../../common/dto/query-with-pagination';
 import { DeviceSessionGuard } from '../../../common/guards/device-session.guard';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
@@ -326,8 +328,13 @@ export class SchoolPaymentController {
   async getMyPaymentRequests(
     @CurrentSchool() school: SchoolDocument,
     @CurrentSchoolMembership() member: SchoolMembershipDocument,
+    @Query() dto: QueryWithPaginationDto,
   ) {
-    const response = await this.service.getMyPaymentRequests(member, school);
+    const response = await this.service.getMyPaymentRequests(
+      member,
+      school,
+      dto,
+    );
 
     return response;
   }

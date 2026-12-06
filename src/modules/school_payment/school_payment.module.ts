@@ -109,6 +109,7 @@ import { SchoolAccessEntitlementService } from './services/school-access-entitle
     SchoolAccessPinService,
     StudentAccessPinService,
     SchoolAccessEntitlementService,
+    SchoolSeatAllocationRepository,
   ],
 })
 export class SchoolPaymentModule {}

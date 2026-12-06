@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Types } from 'mongoose';
+import { QueryWithPaginationDto } from '../../../common/dto/query-with-pagination';
 import { JwtUser } from '../../../common/types/jwt-user.type';
 import {
   SchoolMembershipDocument,
@@ -270,19 +271,28 @@ export class SchoolPaymentService {
   async getMyPaymentRequests(
     member: SchoolMembershipDocument,
     school: SchoolDocument,
+    dto: QueryWithPaginationDto,
   ) {
-    let response: SchoolPaymentDocument[] = [];
+    let response: {
+      paymentObj: SchoolPaymentDocument[];
+      totalCount: number;
+      totalPages: number;
+    };
 
     if (member.role === SchoolRole.STUDENT) {
       response = await this.paymentRepository.findSchoolPaymentsForUser(
         member._id,
         school._id,
+        dto,
       );
     } else {
-      response = await this.paymentRepository.findSchoolPayments(school._id);
+      response = await this.paymentRepository.findSchoolPayments(
+        school._id,
+        dto,
+      );
     }
 
-    if (!response || response.length === 0) {
+    if (!response.paymentObj || response.paymentObj.length === 0) {
       throw new NotFoundException({
         message: 'Payment documents not found.',
         success: false,

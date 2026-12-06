@@ -10,6 +10,7 @@ import {
   randomBytes,
 } from 'crypto';
 import { Types } from 'mongoose';
+import { QueryWithPaginationDto } from '../../../common/dto/query-with-pagination';
 import { JwtUser } from '../../../common/types/jwt-user.type';
 import { AcademicPeriodsService } from '../../academic-periods/academic-periods.service';
 import { AcademicSessionsService } from '../../academic-sessions/academic-sessions.service';
@@ -220,7 +221,12 @@ export class StudentAccessPinService {
     };
   }
 
-  async getMyPins(schoolId: string, userId: string, membershipId: string) {
+  async getMyPins(
+    schoolId: string,
+    userId: string,
+    membershipId: string,
+    dto: QueryWithPaginationDto,
+  ) {
     if (
       !Types.ObjectId.isValid(schoolId) ||
       !Types.ObjectId.isValid(userId) ||
@@ -240,9 +246,10 @@ export class StudentAccessPinService {
     const payments = await this.paymentRepository.findSchoolPaymentsForUser(
       membershipObjectId,
       schoolObjectId,
+      dto,
     );
 
-    const studentPinPayments = payments.filter(
+    const studentPinPayments = payments.paymentObj.filter(
       (payment) =>
         payment.purchaseType === SchoolPaymentPurchaseType.STUDENT_PIN_SINGLE ||
         payment.purchaseType === SchoolPaymentPurchaseType.STUDENT_PIN_BATCH,

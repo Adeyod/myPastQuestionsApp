@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Types } from 'mongoose';
+import { QueryWithPaginationDto } from '../../../common/dto/query-with-pagination';
 import { UpdateSchoolPaymentSettingsDto } from '../dto/update-school-payment-settings.dto';
 import {
   SchoolPaymentFulfillmentStatus,
@@ -21,8 +22,8 @@ export class SchoolPaymentAdminService {
     private readonly settingsRepository: SchoolPaymentSettingsRepository,
   ) {}
 
-  async getPendingPayments() {
-    const response = await this.paymentRepository.findPendingPayments();
+  async getPendingPayments(dto: QueryWithPaginationDto) {
+    const response = await this.paymentRepository.findPendingPayments(dto);
 
     return response;
   }
