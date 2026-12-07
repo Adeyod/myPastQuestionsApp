@@ -35,7 +35,6 @@ export class SchoolPaymentAccessService {
     accessMode: string,
     role: string,
   ): Promise<SchoolPaymentAccessResult> {
-    // Legacy STUDENT_PIN mode remains supported for now.
     if (accessMode === 'STUDENT_PIN') {
       const isStaff = ['OWNER', 'ADMIN', 'TEACHER'].includes(role);
 
@@ -114,7 +113,7 @@ export class SchoolPaymentAccessService {
       schoolSubscriptionActive: false,
       studentPaymentRequired: false,
       studentPaymentStatus: 'NOT_REQUIRED',
-      canAccessDashboard: true,
+      canAccessDashboard: false,
       accessMessage: this.getAccessMessage(
         latestPayment?.status,
         latestPayment?.fulfillmentStatus,
