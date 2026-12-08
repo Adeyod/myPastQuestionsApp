@@ -1,17 +1,26 @@
 import {
+  BadRequestException,
   Body,
   Controller,
+  FileTypeValidator,
   Get,
   HttpCode,
   HttpStatus,
+  MaxFileSizeValidator,
   Param,
+  ParseFilePipe,
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiHeader,
   ApiOperation,
   ApiResponse,
@@ -222,6 +231,26 @@ export class SchoolPaymentController {
   @Roles(Role.USER)
   @SchoolRoles(SchoolRole.OWNER, SchoolRole.ADMIN)
   @ApiBearerAuth('JWT-auth')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        transferPayerName: {
+          type: 'string',
+          example: 'John Doe',
+          description: 'Name of the person who made the bank transfer.',
+        },
+        file: {
+          type: 'string',
+          format: 'binary',
+          description:
+            'Payment evidence image (JPEG, PNG or WebP). Maximum size: 5MB.',
+        },
+      },
+      required: ['transferPayerName', 'file'],
+    },
+  })
   @ApiHeader({
     name: 'x-school-subdomain',
     description: 'Subdomain identifying the school being accessed.',
@@ -258,12 +287,53 @@ export class SchoolPaymentController {
     status: 429,
     description: 'Too many requests. Rate limit exceeded',
   })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: {
+        fileSize: 5 * 1024 * 1024,
+        files: 1,
+        fields: 5,
+        parts: 6,
+      },
+
+      fileFilter: (req, file, cb) => {
+        const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
+
+        if (!allowedMimeTypes.includes(file.mimetype)) {
+          return cb(
+            new BadRequestException({
+              message: 'Only JPEG, PNG and WebP images are allowed.',
+              success: false,
+              status: 400,
+            }),
+            false,
+          );
+        }
+
+        cb(null, true);
+      },
+    }),
+  )
   async submitPaymentEvidence(
     @Param('paymentId') paymentId: string,
     @CurrentSchool() school: SchoolDocument,
     @CurrentSchoolMembership() membership: SchoolMembershipDocument,
     @GetCurrentUser() user: JwtUser,
     @Body() body: SubmitSchoolPaymentEvidenceDto,
+    @UploadedFile(
+      new ParseFilePipe({
+        fileIsRequired: true,
+        validators: [
+          new MaxFileSizeValidator({
+            maxSize: 5 * 1024 * 1024,
+          }),
+          new FileTypeValidator({
+            fileType: /^image\/(jpeg|png|webp)$/,
+          }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
   ) {
     const response = await this.service.submitPaymentEvidence(
       paymentId,
@@ -271,8 +341,7 @@ export class SchoolPaymentController {
       membership,
       school,
       body.transferPayerName,
-      body.transferReference,
-      body.proofUrl,
+      file,
     );
 
     return response;

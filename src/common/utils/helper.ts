@@ -1,6 +1,53 @@
 import { BadRequestException, NotAcceptableException } from '@nestjs/common';
 import parsePhoneNumberFromString from 'libphonenumber-js';
 import { customAlphabet } from 'nanoid';
+import sharp from 'sharp';
+
+export async function sanitizeImage(
+  file: Express.Multer.File,
+): Promise<Buffer> {
+  try {
+    const allowedFormats = ['jpeg', 'png', 'webp'];
+
+    const metadata = await sharp(file.buffer).metadata();
+
+    if (!metadata.format || !allowedFormats.includes(metadata.format)) {
+      throw new BadRequestException({
+        message: 'Only valid JPEG, PNG and WebP images are allowed.',
+        success: false,
+        status: 400,
+      });
+    }
+
+    if (!metadata.width || !metadata.height) {
+      throw new BadRequestException({
+        message: 'Invalid image dimensions.',
+        success: false,
+        status: 400,
+      });
+    }
+
+    if (metadata.width > 8000 || metadata.height > 8000) {
+      throw new BadRequestException({
+        message: 'Image dimensions are too large.',
+        success: false,
+        status: 400,
+      });
+    }
+
+    return await sharp(file.buffer).rotate().webp({ quality: 85 }).toBuffer();
+  } catch (error) {
+    if (error instanceof BadRequestException) {
+      throw error;
+    }
+
+    throw new BadRequestException({
+      message: 'The uploaded file is not a valid image.',
+      success: false,
+      status: 400,
+    });
+  }
+}
 
 export const normalizePhoneNumber = (phoneNumber: string) => {
   const parsed = parsePhoneNumberFromString(phoneNumber, 'NG');

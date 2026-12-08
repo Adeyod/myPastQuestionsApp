@@ -5,8 +5,11 @@ import { MongooseModule } from '@nestjs/mongoose';
 import Joi from 'joi';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { CloudinaryModule } from './common/infrastructure/cloudinary/cloudinary.module';
 import configuration from './config/configuration';
 import { MailModule } from './mail/mail.module';
+import { AcademicPeriodsModule } from './modules/academic-periods/academic-periods.module';
+import { AcademicSessionsModule } from './modules/academic-sessions/academic-sessions.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ClassSubjectAssignmentsModule } from './modules/class-subject-assignments/class-subject-assignments.module';
@@ -26,31 +29,29 @@ import { RefreshTokensModule } from './modules/refresh-tokens/refresh-tokens.mod
 import { SchoolAccessPinsModule } from './modules/school-access-pins/school-access-pins.module';
 import { SchoolAccessModule } from './modules/school-access/school-access.module';
 import { SchoolAssessmentAttemptsModule } from './modules/school-assessment-attempts/school-assessment-attempts.module';
+import { SchoolAssessmentMarkingsModule } from './modules/school-assessment-markings/school-assessment-markings.module';
 import { SchoolAssessmentsModule } from './modules/school-assessments/school-assessments.module';
 import { SchoolMembershipsModule } from './modules/school-memberships/school-memberships.module';
+import { SchoolPaymentAccessModule } from './modules/school-payment-access/school-payment-access.module';
+import { SchoolPracticesModule } from './modules/school-practices/school-practices.module';
 import { SchoolQuestionsModule } from './modules/school-questions/school-questions.module';
 import { SchoolReportsModule } from './modules/school-reports/school-reports.module';
 import { SchoolSecurityModule } from './modules/school-security/school-security.module';
 import { SchoolSubjectsModule } from './modules/school-subjects/school-subjects.module';
 import { SchoolSubscriptionsModule } from './modules/school-subscriptions/school-subscriptions.module';
+import { SchoolPaymentModule } from './modules/school_payment/school_payment.module';
 import { SchoolsModule } from './modules/schools/schools.module';
 import { SocketModule } from './modules/socket/socket.module';
 import { SolveAndWinModule } from './modules/solve-and-win/solve-and-win.module';
 import { StudentEnrollmentsModule } from './modules/student-enrollments/student-enrollments.module';
 import { SubjectsModule } from './modules/subjects/subjects.module';
+import { TeachingAssignmentsModule } from './modules/teaching-assignments/teaching-assignments.module';
 import { TokensModule } from './modules/tokens/tokens.module';
 import { TransactionsModule } from './modules/transactions/transactions.module';
 import { UserSessionModule } from './modules/user-session/user-session.module';
 import { UsersModule } from './modules/users/users.module';
 import { WalletsModule } from './modules/wallets/wallets.module';
 import { WithdrawalsModule } from './modules/withdrawals/withdrawals.module';
-import { AcademicSessionsModule } from './modules/academic-sessions/academic-sessions.module';
-import { AcademicPeriodsModule } from './modules/academic-periods/academic-periods.module';
-import { TeachingAssignmentsModule } from './modules/teaching-assignments/teaching-assignments.module';
-import { SchoolAssessmentMarkingsModule } from './modules/school-assessment-markings/school-assessment-markings.module';
-import { SchoolPracticesModule } from './modules/school-practices/school-practices.module';
-import { SchoolPaymentModule } from './modules/school_payment/school_payment.module';
-import { SchoolPaymentAccessModule } from './modules/school-payment-access/school-payment-access.module';
 
 @Module({
   imports: [
@@ -145,6 +146,7 @@ import { SchoolPaymentAccessModule } from './modules/school-payment-access/schoo
     SchoolsModule,
     SchoolMembershipsModule,
     ClassesModule,
+    CloudinaryModule,
     SchoolSubjectsModule,
     StudentEnrollmentsModule,
     ClassSubjectAssignmentsModule,

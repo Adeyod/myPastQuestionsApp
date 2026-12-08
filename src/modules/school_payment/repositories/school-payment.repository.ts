@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { QueryWithPaginationDto } from '../../../common/dto/query-with-pagination';
 import {
   SchoolPaymentFulfillmentStatus,
@@ -68,8 +68,11 @@ export class SchoolPaymentRepository {
     id: Types.ObjectId,
     schoolId: Types.ObjectId,
     transferPayerName: string,
-    transferReference: string,
-    proofUrl?: string,
+    imageEvidence: {
+      url: string;
+      publicUrl: string;
+    },
+    session: ClientSession,
   ): Promise<SchoolPaymentDocument | null> {
     const response = await this.schoolPaymentModel.findOneAndUpdate(
       {
@@ -81,15 +84,15 @@ export class SchoolPaymentRepository {
         $set: {
           status: SchoolPaymentStatus.PAYMENT_SUBMITTED,
           proofStatus: SchoolPaymentProofStatus.SUBMITTED,
-          bankTransferReference: transferReference,
           transferPayerName,
-          proofOfPaymentUrl: proofUrl ?? null,
+          imageEvidence,
           paymentSubmittedAt: new Date(),
         },
       },
       {
         returnDocument: 'after',
         runValidators: true,
+        session,
       },
     );
 

@@ -121,18 +121,16 @@ export class SchoolPayment {
   proofStatus!: SchoolPaymentProofStatus;
 
   @Prop({
-    type: String,
-    trim: true,
-    default: null,
+    type: {
+      url: { type: String, required: true },
+      publicUrl: { type: String, required: true },
+    },
+    required: false,
   })
-  bankTransferReference!: string | null;
-
-  @Prop({
-    type: String,
-    trim: true,
-    default: null,
-  })
-  proofOfPaymentUrl!: string | null;
+  imageEvidence?: {
+    url: string;
+    publicUrl: string;
+  };
 
   @Prop({
     type: Date,

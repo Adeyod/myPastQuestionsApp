@@ -43,6 +43,7 @@ import {
   StudentAccessPinSchema,
 } from './schemas/student-access-pin.schema';
 
+import { CloudinaryModule } from '../../common/infrastructure/cloudinary/cloudinary.module';
 import { AcademicPeriodsModule } from '../academic-periods/academic-periods.module';
 import { AcademicSessionsModule } from '../academic-sessions/academic-sessions.module';
 import { SchoolSecurityModule } from '../school-security/school-security.module';
@@ -80,6 +81,7 @@ import { SchoolAccessEntitlementService } from './services/school-access-entitle
     ]),
     AcademicSessionsModule,
     AcademicPeriodsModule,
+    CloudinaryModule,
     UserSessionModule,
     SchoolSecurityModule,
     forwardRef(() => SchoolsModule),

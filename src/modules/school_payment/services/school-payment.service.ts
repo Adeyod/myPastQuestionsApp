@@ -6,10 +6,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
 import { randomUUID } from 'crypto';
-import { Types } from 'mongoose';
+import { Connection, Types } from 'mongoose';
 import { QueryWithPaginationDto } from '../../../common/dto/query-with-pagination';
+import { CloudinaryService } from '../../../common/infrastructure/cloudinary/cloudinary.service';
 import { JwtUser } from '../../../common/types/jwt-user.type';
+import { sanitizeImage } from '../../../common/utils/helper';
 import {
   SchoolMembershipDocument,
   SchoolRole,
@@ -34,9 +37,13 @@ export class SchoolPaymentService {
   constructor(
     private readonly paymentRepository: SchoolPaymentRepository,
     private readonly paymentSettingsRepository: SchoolPaymentSettingsRepository,
+    private readonly cloudinaryService: CloudinaryService,
 
     @Inject(forwardRef(() => SchoolsService))
     private readonly schoolsService: SchoolsService,
+
+    @InjectConnection()
+    private readonly connection: Connection,
   ) {}
 
   async getPaymentSettings() {
@@ -169,8 +176,7 @@ export class SchoolPaymentService {
     membership: SchoolMembershipDocument,
     school: SchoolDocument,
     transferPayerName: string,
-    transferReference: string,
-    proofUrl?: string,
+    file: Express.Multer.File,
   ) {
     if (!Types.ObjectId.isValid(paymentId)) {
       throw new BadRequestException({
@@ -180,13 +186,20 @@ export class SchoolPaymentService {
       });
     }
 
+    if (!file) {
+      throw new BadRequestException({
+        message: 'Image evidence is required.',
+        success: false,
+        status: 400,
+      });
+    }
+
     const payId = new Types.ObjectId(paymentId);
     const userId = user.sub.toString();
 
     const payerName = transferPayerName.trim();
-    const reference = transferReference.trim();
 
-    if (!payerName || !reference) {
+    if (!payerName) {
       throw new BadRequestException({
         message: 'Transfer payer name and reference are required.',
         success: false,
@@ -228,13 +241,30 @@ export class SchoolPaymentService {
       });
     }
 
+    const sanitizedBuffer = await sanitizeImage(file);
+
+    const sanitizedFile = {
+      ...file,
+      buffer: sanitizedBuffer,
+      mimetype: 'image/webp',
+      originalname: `${Date.now()}.webp`,
+    };
+
+    const imageEvidence = await this.cloudinaryService.uploadSingle(
+      sanitizedFile,
+      'Learnyfi',
+    );
+
+    const session = await this.connection.startSession();
+    session.startTransaction();
+
     try {
       const response = await this.paymentRepository.submitPaymentEvidence(
         payId,
         school._id,
         payerName,
-        reference,
-        proofUrl,
+        imageEvidence,
+        session,
       );
 
       if (!response) {
@@ -245,8 +275,13 @@ export class SchoolPaymentService {
         });
       }
 
+      await session.commitTransaction();
       return response;
     } catch (error: unknown) {
+      await session.abortTransaction();
+
+      await this.cloudinaryService.delete(imageEvidence.publicUrl);
+
       if (
         error instanceof BadRequestException ||
         error instanceof NotFoundException
@@ -265,6 +300,8 @@ export class SchoolPaymentService {
       }
 
       throw error;
+    } finally {
+      await session.endSession();
     }
   }
 
