@@ -286,7 +286,10 @@ export class SchoolPaymentRepository {
       }
     }
 
-    const myPayments = await query.sort({ createdAt: -1 });
+    const myPayments = await query.sort({ createdAt: -1 }).populate({
+      path: 'schoolId',
+      select: '_id schoolName subDomain',
+    });
 
     if (myPayments.length === 0) {
       throw new NotFoundException({

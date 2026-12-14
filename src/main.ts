@@ -18,6 +18,8 @@ async function bootstrap() {
     rawBody: true,
   });
 
+  app.getHttpAdapter().getInstance().disable('x-powered-by');
+
   const port = process.env.PORT ?? 3000;
   app.setGlobalPrefix('/api/v1');
 
