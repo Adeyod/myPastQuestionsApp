@@ -82,7 +82,20 @@ export class SchoolAssessmentAttemptsRepository {
       }
     }
 
-    const assessments = await query.sort({ createdAt: -1 });
+    const assessments = await query
+      .sort({ createdAt: -1 })
+      .populate({
+        path: 'assessmentId',
+        select: '_id title endsAt',
+      })
+      .populate({
+        path: 'classId',
+        select: '_id className',
+      })
+      .populate({
+        path: 'subjectId',
+        select: '_id subjectName',
+      });
 
     if (assessments.length === 0) {
       throw new NotFoundException({
